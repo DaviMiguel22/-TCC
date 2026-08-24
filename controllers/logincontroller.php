@@ -1,39 +1,35 @@
 <?php
-
 session_start();
+require_once __DIR__ . '/../models/usuario.php';
 
-require_once __DIR__ . '/../config/database.php';
+class LoginController {
+    
+    public function autenticar() {
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $email = trim($_POST['email'] ?? '');
+            $senha = trim($_POST['senha'] ?? '');
 
-if ($_SERVER["REQUEST_METHOD"] !== "POST") {
-    header("Location: ../views/login.php");
-    exit;
+            if (empty($email) || empty($senha)) {
+                $_SESSION['erro_login'] = "Preencha todos os campos!";
+                header('Location: index.php?pagina=login');
+                exit;
+            }
+
+            $usuarioModel = new Usuario();
+            $usuario = $usuarioModel->buscarPorEmail($email);
+
+            // Verifica o usuário e se a senha criptografada confere
+            if ($usuario && password_verify($senha, $usuario['senha'])) {
+                $_SESSION['usuario_id'] = $usuario['id_usuario']; // Campo id_usuario corrigido
+                $_SESSION['usuario_nome'] = $usuario['nome'];
+
+                header('Location: index.php?pagina=animais');
+                exit;
+            } else {
+                $_SESSION['erro_login'] = "E-mail ou senha incorretos!";
+                header('Location: index.php?pagina=login');
+                exit;
+            }
+        }
+    }
 }
-
-$email = $_POST["email"] ?? "";
-$senha = $_POST["senha"] ?? "";
-
-if (empty($email) || empty($senha)) {
-    die("Preencha todos os campos.");
-}
-
-$sql = "SELECT * FROM usuarios WHERE email = ?";
-
-$stmt = $pdo->prepare($sql);
-$stmt->execute([$email]);
-
-$usuario = $stmt->fetch(PDO::FETCH_ASSOC);
-
-if (!$usuario) {
-    die("E-mail ou senha incorretos.");
-}
-
-if (!password_verify($senha, $usuario["senha"])) {
-    die("E-mail ou senha incorretos.");
-}
-
-$_SESSION["usuario_id"] = $usuario["id"];
-$_SESSION["usuario_nome"] = $usuario["nome"];
-$_SESSION["usuario_email"] = $usuario["email"];
-
-header("Location: ../views/home.php");
-exit;

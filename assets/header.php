@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?php echo isset($pageTitle) ? $pageTitle : 'Meu Site'; ?></title>
     
-    <!-- Link para o CSS do Header (e o global se tiver) -->
-    <link rel="stylesheet" href="assets/css/header.css">
+ 
+    <link rel="stylesheet" href="data/css/style.css">
 </head>
 <body>
 
@@ -32,8 +32,8 @@
         <!-- ÁREA DE AÇÕES / USUÁRIO -->
         <div class="header-actions">
             <!-- Exemplo de botão de Login/Conta -->
-            <a href="login.php" class="btn-secondary">Entrar</a>
-            <a href="cadastro.php" class="btn-primary">Criar Conta</a>
+            <a href="controllers/logincontroller.php" class="btn-secondary">Entrar</a>
+            <a href="../controllers/cadastrocontroller.php" class="btn-primary">Criar Conta</a>
 
             <!-- Botão Hambúrguer para Mobile -->
             <button class="mobile-toggle" id="mobile-toggle" aria-label="Abrir Menu">
@@ -45,6 +45,7 @@
 
     </div>
 </header>
+
 
 <!-- JavaScript simples para abrir/fechar o menu mobile -->
 <script>

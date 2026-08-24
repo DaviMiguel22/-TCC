@@ -1,19 +1,22 @@
 <?php
+// config/database.php
 
-$host = "localhost";
-$dbname = "tcc";
-$user = "root";
-$password = "";
+class Database {
+    private static $instance = null;
 
-try {
-    $pdo = new PDO(
-        "mysql:host=$host;dbname=$dbname;charset=utf8",
-        $user,
-        $password
-    );
-
-    $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-
-} catch (PDOException $e) {
-    die("Erro na conexão com o banco: " . $e->getMessage());
+    public static function getConnection() {
+        if (self::$instance === null) {
+            try {
+                self::$instance = new PDO(
+                    "mysql:host=localhost;dbname=tcc;charset=utf8mb4",
+                    "root",
+                    ""
+                );
+                self::$instance->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+            } catch (PDOException $e) {
+                die("Erro de conexão: " . $e->getMessage());
+            }
+        }
+        return self::$instance;
+    }
 }
