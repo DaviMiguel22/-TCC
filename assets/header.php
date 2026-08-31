@@ -1,61 +1,90 @@
+<?php
+// assets/header.php
+if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
+    session_start();
+}
+$nomeUsuarioLogado = $_SESSION['usuario_nome'] ?? null;
+$tituloPagina = $pageTitle ?? 'Apoio Pet - Amor que Transforma';
+$paginaAtual = $_GET['pagina'] ?? 'home';
+?>
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title><?php echo isset($pageTitle) ? $pageTitle : 'Meu Site'; ?></title>
+    <title><?= htmlspecialchars($tituloPagina) ?></title>
     
- 
+    <!-- Link para o CSS unificado -->
     <link rel="stylesheet" href="data/css/style.css">
 </head>
 <body>
 
 <header class="main-header">
     <div class="header-container">
-        
-        <!-- LOGO -->
-        <a href="index.php" class="brand-logo">
-            <span class="logo-icon">⚡</span>
-            <span class="logo-text">Sua<strong>Marca</strong></span>
+        <!-- LOGO OFICIAL APOIO PET -->
+        <a href="index.php?pagina=home" class="brand-logo">
+            <span class="logo-icon">🐶</span>
+            <span class="logo-text">APOIO <b>PET</b><small>Amor que transforma vidas ❤️</small></span>
         </a>
 
-        <!-- MENU DE NAVEGAÇÃO -->
-        <nav class="main-nav" id="main-nav">
+        <!-- NAVEGAÇÃO PRINCIPAL -->
+        <nav class="main-nav" id="mainNav">
             <ul class="nav-list">
-                <li><a href="index.php" class="nav-link">Início</a></li>
-                <li><a href="sobre.php" class="nav-link">Sobre</a></li>
-                <li><a href="servicos.php" class="nav-link">Serviços</a></li>
-                <li><a href="contato.php" class="nav-link">Contato</a></li>
+                <li>
+                    <a href="index.php?pagina=home" class="nav-link <?= ($paginaAtual === 'home') ? 'active' : '' ?>">Início</a>
+                </li>
+                <li>
+                    <a href="index.php?pagina=animais" class="nav-link <?= ($paginaAtual === 'animais') ? 'active' : '' ?>">Animais para Adoção</a>
+                </li>
+                <li>
+                    <a href="index.php?pagina=home#historia" class="nav-link">História da Mel</a>
+                </li>
+                <li>
+                    <a href="index.php?pagina=home#saude" class="nav-link">Saúde & Cuidados</a>
+                </li>
             </ul>
         </nav>
 
-        <!-- ÁREA DE AÇÕES / USUÁRIO -->
+        <!-- AÇÕES / STATUS DO USUÁRIO -->
         <div class="header-actions">
-            <!-- Exemplo de botão de Login/Conta -->
-            <a href="controllers/logincontroller.php" class="btn-secondary">Entrar</a>
-            <a href="../controllers/cadastrocontroller.php" class="btn-primary">Criar Conta</a>
+            <?php if (!empty($nomeUsuarioLogado)): ?>
+                <span class="user-badge">
+                    <span>👤</span> Olá, <strong><?= htmlspecialchars(explode(' ', $nomeUsuarioLogado)[0]) ?></strong>
+                </span>
+                <a href="index.php?pagina=login&acao=logout" class="btn btn-sm btn-danger" title="Sair da Conta">Sair</a>
+            <?php else: ?>
+                <a href="index.php?pagina=login" class="btn btn-sm btn-secondary">Entrar</a>
+                <a href="index.php?pagina=cadastro" class="btn btn-sm btn-primary">Criar Conta</a>
+            <?php endif; ?>
 
-            <!-- Botão Hambúrguer para Mobile -->
-            <button class="mobile-toggle" id="mobile-toggle" aria-label="Abrir Menu">
-                <span class="bar"></span>
-                <span class="bar"></span>
-                <span class="bar"></span>
-            </button>
+            <!-- Botão Menu Mobile -->
+            <button class="mobile-toggle" id="mobileToggle" aria-label="Abrir Menu">☰</button>
         </div>
-
     </div>
 </header>
 
+<?php if (!empty($flash)): ?>
+    <div class="alerts-container">
+        <div class="alert alert-<?= htmlspecialchars($flash['tipo'] ?? 'info') ?>">
+            <span><?= $flash['texto'] ?? '' ?></span>
+            <button type="button" onclick="this.parentElement.remove()" style="background:none; border:none; cursor:pointer; font-size:16px;">&times;</button>
+        </div>
+    </div>
+<?php endif; ?>
 
-<!-- JavaScript simples para abrir/fechar o menu mobile -->
 <script>
+    // Menu responsivo mobile
     document.addEventListener('DOMContentLoaded', () => {
-        const toggleBtn = document.getElementById('mobile-toggle');
-        const navMenu = document.getElementById('main-nav');
-
-        toggleBtn.addEventListener('click', () => {
-            navMenu.classList.toggle('active');
-            toggleBtn.classList.toggle('active');
-        });
+        const toggle = document.getElementById('mobileToggle');
+        const nav = document.getElementById('mainNav');
+        if (toggle && nav) {
+            toggle.addEventListener('click', () => {
+                if (nav.style.display === 'block') {
+                    nav.style.display = 'none';
+                } else {
+                    nav.style.display = 'block';
+                }
+            });
+        }
     });
 </script>
