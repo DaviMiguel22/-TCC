@@ -1,17 +1,27 @@
 <?php
 // views/login.php
-$pageTitle = "Apoio Pet - Acessar Conta";
+$pageTitle = "M.A.V.I. – Acessar Conta";
 require_once __DIR__ . '/../assets/header.php';
 ?>
 
-<main>
+<main class="standard-page">
     <div class="auth-wrapper">
         <div class="auth-card">
             
             <div class="auth-header">
-                <span class="auth-logo">🐶</span>
-                <h1>Acesse sua Conta</h1>
-                <p>Bem-vindo(a) ao Apoio Pet. Faça login para continuar.</p>
+                <span class="auth-logo" id="authLogo"><?= ($tipo === 'ong') ? '🏛️' : '🐶' ?></span>
+                <h1 id="authTitle"><?= ($tipo === 'ong') ? 'Portal da ONG' : 'Acesse sua Conta' ?></h1>
+                <p id="authSubtitle"><?= ($tipo === 'ong') ? 'Acesse como instituição parceira para gerenciar animais e doações.' : 'Bem-vindo(a) ao M.A.V.I.. Faça login para continuar navegando e adotando com responsabilidade.' ?></p>
+            </div>
+
+            <!-- SELETOR DE PERFIL: USUÁRIO OU ONG -->
+            <div class="auth-type-switch" role="tablist">
+                <button type="button" class="auth-type-btn <?= ($tipo !== 'ong') ? 'active' : '' ?>" id="btnTabUsuario" role="tab" onclick="alternarTipoLogin('usuario')">
+                    👤 Adotante / Usuário
+                </button>
+                <button type="button" class="auth-type-btn <?= ($tipo === 'ong') ? 'active' : '' ?>" id="btnTabOng" role="tab" onclick="alternarTipoLogin('ong')">
+                    🏛️ ONG / Abrigo
+                </button>
             </div>
 
             <?php if (!empty($erro)): ?>
@@ -20,11 +30,12 @@ require_once __DIR__ . '/../assets/header.php';
                 </div>
             <?php endif; ?>
 
-            <form action="index.php?pagina=login&acao=autenticar" method="POST">
+            <form action="index.php?pagina=login&acao=autenticar" method="POST" id="formLogin">
+                <input type="hidden" name="tipo_conta" id="tipoContaInput" value="<?= htmlspecialchars($tipo) ?>">
                 
                 <div class="form-group">
-                    <label for="email">E-mail Cadastrado</label>
-                    <input type="email" id="email" name="email" class="form-control" placeholder="seuemail@exemplo.com" required autofocus>
+                    <label for="email" id="labelEmail"><?= ($tipo === 'ong') ? 'E-mail Oficial da ONG' : 'E-mail Cadastrado' ?></label>
+                    <input type="email" id="email" name="email" class="form-control" placeholder="<?= ($tipo === 'ong') ? 'contato@ongexemplo.org' : 'seuemail@exemplo.com' ?>" required autofocus>
                 </div>
 
                 <div class="form-group">
@@ -32,18 +43,65 @@ require_once __DIR__ . '/../assets/header.php';
                     <input type="password" id="senha" name="senha" class="form-control" placeholder="••••••••" required>
                 </div>
 
-                <button type="submit" class="btn btn-primary btn-block" style="padding: 13px;">
-                    Entrar na Plataforma 🐾
+                <button type="submit" class="btn btn-primary btn-block btn-lg" id="btnSubmit">
+                    <?= ($tipo === 'ong') ? 'Entrar no Portal da ONG 🏛️' : 'Entrar na Plataforma 🐾' ?>
                 </button>
 
             </form>
 
             <div class="auth-footer">
-                Não tem uma conta ainda? <a href="index.php?pagina=cadastro">Criar conta gratuita</a>
+                <span id="footerText"><?= ($tipo === 'ong') ? 'Sua ONG ainda não é cadastrada?' : 'Não tem uma conta ainda?' ?></span>
+                <a href="index.php?pagina=cadastro<?= ($tipo === 'ong') ? '&tipo=ong' : '' ?>" id="footerLink">
+                    <?= ($tipo === 'ong') ? 'Cadastrar ONG parceira' : 'Criar conta gratuita' ?>
+                </a>
             </div>
 
         </div>
     </div>
 </main>
+
+<script>
+function alternarTipoLogin(tipo) {
+    const inputTipo = document.getElementById('tipoContaInput');
+    const btnUsuario = document.getElementById('btnTabUsuario');
+    const btnOng = document.getElementById('btnTabOng');
+    const authLogo = document.getElementById('authLogo');
+    const authTitle = document.getElementById('authTitle');
+    const authSubtitle = document.getElementById('authSubtitle');
+    const labelEmail = document.getElementById('labelEmail');
+    const inputEmail = document.getElementById('email');
+    const btnSubmit = document.getElementById('btnSubmit');
+    const footerText = document.getElementById('footerText');
+    const footerLink = document.getElementById('footerLink');
+
+    inputTipo.value = tipo;
+
+    if (tipo === 'ong') {
+        btnUsuario.classList.remove('active');
+        btnOng.classList.add('active');
+        authLogo.innerText = '🏛️';
+        authTitle.innerText = 'Portal da ONG';
+        authSubtitle.innerText = 'Acesse como instituição parceira para gerenciar animais e doações.';
+        labelEmail.innerText = 'E-mail Oficial da ONG';
+        inputEmail.placeholder = 'contato@ongexemplo.org';
+        btnSubmit.innerText = 'Entrar no Portal da ONG 🏛️';
+        footerText.innerText = 'Sua ONG ainda não é cadastrada? ';
+        footerLink.innerText = 'Cadastrar ONG parceira';
+        footerLink.href = 'index.php?pagina=cadastro&tipo=ong';
+    } else {
+        btnOng.classList.remove('active');
+        btnUsuario.classList.add('active');
+        authLogo.innerText = '🐶';
+        authTitle.innerText = 'Acesse sua Conta';
+        authSubtitle.innerText = 'Bem-vindo(a) ao M.A.V.I.. Faça login para continuar navegando e adotando com responsabilidade.';
+        labelEmail.innerText = 'E-mail Cadastrado';
+        inputEmail.placeholder = 'seuemail@exemplo.com';
+        btnSubmit.innerText = 'Entrar na Plataforma 🐾';
+        footerText.innerText = 'Não tem uma conta ainda? ';
+        footerLink.innerText = 'Criar conta gratuita';
+        footerLink.href = 'index.php?pagina=cadastro';
+    }
+}
+</script>
 
 <?php require_once __DIR__ . '/../assets/footer.php'; ?>

@@ -1,5 +1,5 @@
 <?php
-// index.php - Front Controller Principal da Aplicação Apoio Pet
+// index.php - Front Controller Principal da Aplicação M.A.V.I.
 
 if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
     session_start();
@@ -8,12 +8,35 @@ if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
 $pagina = $_GET['pagina'] ?? 'home';
 $acao   = $_GET['acao'] ?? 'index';
 
+// Permissões aplicadas antes de carregar qualquer página ou controller.
+$tipo = $_SESSION['usuario_tipo'] ?? 'visitante';
+$logado = !empty($_SESSION['usuario_id']);
+$restritoOng = $pagina === 'painel_ong' || $pagina === 'doar' ||
+    (in_array($pagina, ['home','animais'], true) && $acao === 'editar_pet');
+if ($restritoOng && (!$logado || $tipo !== 'ong')) {
+    http_response_code(403);
+    $_SESSION['flash_msg'] = ['tipo'=>'error','texto'=>'Área exclusiva para ONGs autenticadas.'];
+    header('Location: index.php?pagina=' . ($logado ? 'home' : 'login&tipo=ong'));
+    exit;
+}
+if (in_array($pagina, ['home','animais'], true) && $acao === 'adotar' && (!$logado || $tipo !== 'usuario')) {
+    http_response_code(403);
+    $_SESSION['flash_msg'] = ['tipo'=>'error','texto'=>'Somente usuários comuns podem solicitar adoção.'];
+    header('Location: index.php?pagina=' . ($logado ? 'animais' : 'login'));
+    exit;
+}
+if ($pagina === 'painel_ong' && $acao === 'salvar' && $_SERVER['REQUEST_METHOD'] !== 'POST') {
+    http_response_code(405); exit('Método não permitido');
+}
+
 switch ($pagina) {
     case 'home':
         require_once __DIR__ . '/controllers/homecontroller.php';
         $controller = new HomeController();
         if ($acao === 'adotar') {
             $controller->adotar();
+        } elseif ($acao === 'editar_pet') {
+            $controller->editarPet();
         } else {
             $controller->index();
         }
@@ -24,9 +47,42 @@ switch ($pagina) {
         $controller = new HomeController();
         if ($acao === 'adotar') {
             $controller->adotar();
+        } elseif ($acao === 'editar_pet') {
+            $controller->editarPet();
         } else {
             $controller->animais();
         }
+        break;
+
+    case 'painel_ong':
+        require_once __DIR__ . '/controllers/painelongcontroller.php';
+        $controller = new PainelOngController();
+        if ($acao === 'salvar') $controller->salvar();
+        else $controller->index();
+        break;
+
+    case 'doar':
+        require_once __DIR__ . '/controllers/homecontroller.php';
+        $controller = new HomeController();
+        $controller->doar();
+        break;
+
+    case 'doacao':
+        require_once __DIR__ . '/controllers/homecontroller.php';
+        $controller = new HomeController();
+        $controller->doacao();
+        break;
+
+    case 'assistente':
+        require_once __DIR__ . '/controllers/homecontroller.php';
+        $controller = new HomeController();
+        $controller->assistente();
+        break;
+
+    case 'ongs':
+        require_once __DIR__ . '/controllers/ongcontroller.php';
+        $controller = new OngController();
+        $controller->index();
         break;
 
     case 'login':
