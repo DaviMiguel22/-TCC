@@ -1,0 +1,15 @@
+.env
+.env.*
+.git
+.gitignore
+lixeira/
+tests/
+database/
+*.md
+*.sql
+*.log
+*.ps1
+AGENTS.md
+render.yaml
+Dockerfile
+.dockerignore
