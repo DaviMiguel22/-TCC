@@ -2,6 +2,15 @@
 // index.php - Front Controller Principal da Aplicação M.A.V.I.
 
 if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
+    $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+        || strtolower((string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https';
+    session_set_cookie_params([
+        'lifetime' => 0,
+        'path' => '/',
+        'secure' => $isHttps,
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
     session_start();
 }
 
@@ -12,6 +21,7 @@ $acao   = $_GET['acao'] ?? 'index';
 $tipo = $_SESSION['usuario_tipo'] ?? 'visitante';
 $logado = !empty($_SESSION['usuario_id']);
 $restritoOng = $pagina === 'painel_ong' || $pagina === 'doar' ||
+    ($pagina === 'denunciar' && $acao === 'atualizar_status') ||
     (in_array($pagina, ['home','animais'], true) && $acao === 'editar_pet');
 if ($restritoOng && (!$logado || $tipo !== 'ong')) {
     http_response_code(403);
@@ -30,6 +40,10 @@ if ($pagina === 'painel_ong' && $acao === 'salvar' && $_SERVER['REQUEST_METHOD']
 }
 
 switch ($pagina) {
+    case 'health':
+        require __DIR__ . '/health.php';
+        break;
+
     case 'home':
         require_once __DIR__ . '/controllers/homecontroller.php';
         $controller = new HomeController();
@@ -83,6 +97,18 @@ switch ($pagina) {
         require_once __DIR__ . '/controllers/ongcontroller.php';
         $controller = new OngController();
         $controller->index();
+        break;
+
+    case 'denunciar':
+        require_once __DIR__ . '/controllers/denunciacontroller.php';
+        $controller = new DenunciaController();
+        if ($acao === 'registrar') {
+            $controller->registrar();
+        } elseif ($acao === 'atualizar_status') {
+            $controller->atualizarStatus();
+        } else {
+            $controller->index();
+        }
         break;
 
     case 'login':

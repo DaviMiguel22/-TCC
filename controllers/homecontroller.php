@@ -24,7 +24,7 @@ class HomeController {
         
         // Pega outros pets para exibir na vitrine da Home
         $outrosPets = array_filter($todosPets, function($p) {
-            return $p['id'] != 1; // Exclui a Fread que já é o destaque principal
+            return $p['id'] != 1; // Exclui o Fred que já é o destaque principal
         });
         $outrosPets = array_slice(array_values($outrosPets), 0, 4);
 
@@ -56,6 +56,8 @@ class HomeController {
             'tipo' => $_SESSION['usuario_tipo'] ?? 'usuario'
         ];
 
+        $ongsLista = $this->doacaoModel->listarOngs();
+
         $flash = $_SESSION['flash_msg'] ?? null;
         unset($_SESSION['flash_msg']);
 
@@ -68,10 +70,12 @@ class HomeController {
     public function animais() {
         $busca = trim($_GET['busca'] ?? '');
         $pets = $this->animalModel->listarTodos($busca);
+        $ongsLista = $this->doacaoModel->listarOngs();
 
         $usuarioLogado = [
             'id' => $_SESSION['usuario_id'] ?? null,
             'nome' => $_SESSION['usuario_nome'] ?? null,
+            'email' => $_SESSION['usuario_email'] ?? null,
             'tipo' => $_SESSION['usuario_tipo'] ?? 'usuario'
         ];
 
@@ -100,20 +104,59 @@ class HomeController {
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') { http_response_code(405); exit; }
         $animal = $this->animalModel->buscarPorId($idAnimal);
         if (!$animal) { http_response_code(404); exit('Animal não encontrado'); }
-        $avisoSolicitado = ($_POST['aviso_sms'] ?? '') === '1';
+        $avisoSmsSolicitado = ($_POST['aviso_sms'] ?? '') === '1';
+        $avisoEmailSolicitado = ($_POST['aviso_email'] ?? '') === '1';
+        $avisoSolicitado = $avisoSmsSolicitado || $avisoEmailSolicitado;
         $avisoSalvo = null;
         if ($avisoSolicitado) {
             require_once __DIR__ . '/../models/AvisoDisponibilidade.php';
-            $avisoSalvo = (new AvisoDisponibilidade())->inscrever($idUsuario, $idAnimal, $_POST['celular_aviso'] ?? '');
+            $celularAviso = trim((string)($_POST['celular_aviso'] ?? ''));
+            $emailAviso = trim((string)($_POST['email_aviso'] ?? ''));
+            if ($avisoEmailSolicitado && $emailAviso === '') {
+                $emailAviso = trim((string)($_SESSION['usuario_email'] ?? ''));
+            }
+            $avisoSalvo = (new AvisoDisponibilidade())->inscrever(
+                $idUsuario,
+                $idAnimal,
+                $celularAviso,
+                $emailAviso,
+                $avisoSmsSolicitado,
+                $avisoEmailSolicitado
+            );
         }
-        $sucesso = $this->animalModel->solicitarAdocao($idUsuario, $idAnimal);
+        $mensagemDigitada = trim((string)($_POST['mensagem'] ?? ''));
+        $usouMensagemPadrao = ($mensagemDigitada === '');
+        $mensagemEquipe = $usouMensagemPadrao
+            ? "Olá equipe da ONG! Tenho interesse em adotar {$animal['nome']} pela plataforma M.A.V.I. e gostaria de receber orientações sobre os próximos passos da adoção responsável."
+            : $mensagemDigitada;
+
+        $sucesso = $this->animalModel->solicitarAdocao($idUsuario, $idAnimal, $mensagemEquipe);
+        $emailOngOk = false;
+        if ($sucesso) {
+            $emailOngOk = $this->notificarOngAdocao($animal, $mensagemEquipe, $usouMensagemPadrao);
+        }
 
         if ($avisoSolicitado && !$avisoSalvo) {
-            $_SESSION['flash_msg'] = ['tipo'=>'warning','texto'=>'Não foi possível registrar o aviso por SMS. Confira o celular e a configuração do banco.'];
+            $_SESSION['flash_msg'] = [
+                'tipo' => 'warning',
+                'texto' => 'Não foi possível registrar o aviso de disponibilidade. Confira o celular/e-mail informado e a configuração do banco.'
+            ];
         } elseif ($sucesso) {
+            $textoConfirmacao = '🎉 Parabéns! Sua solicitação de adoção foi registrada com sucesso no banco de dados.';
+            if ($emailOngOk) {
+                $textoConfirmacao .= ' A ONG responsável foi notificada por e-mail com a sua mensagem.';
+            } else {
+                $textoConfirmacao .= ' Entraremos em contato em breve!';
+            }
+            if ($avisoSolicitado && $avisoSalvo) {
+                $canais = [];
+                if ($avisoSmsSolicitado) $canais[] = 'SMS';
+                if ($avisoEmailSolicitado) $canais[] = 'E-mail';
+                $textoConfirmacao .= ' Você também será notificado(a) via ' . implode(' e ', $canais) . ' caso o pet fique disponível.';
+            }
             $_SESSION['flash_msg'] = [
                 'tipo' => 'success',
-                'texto' => '🎉 Parabéns! Sua solicitação de adoção foi registrada com sucesso no banco de dados. Entraremos em contato!'
+                'texto' => $textoConfirmacao
             ];
         } else {
             $_SESSION['flash_msg'] = [
@@ -163,33 +206,37 @@ class HomeController {
                 exit;
             }
 
-            // Valida fotos e vídeos antes de criar o registro, evitando uploads inválidos.
-            $midiasUpload = $_FILES['midias_animal'] ?? null;
-            $foto = $_FILES['foto_animal'] ?? null;
-            $temMultiMidias = $midiasUpload && !empty($midiasUpload['name']) && is_array($midiasUpload['name'])
-                && count(array_filter($midiasUpload['name'], fn($n) => $n !== '')) > 0;
-            $fotoMime = null;
-            if ($foto && ($foto['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
-                if ($foto['error'] !== UPLOAD_ERR_OK || $foto['size'] > 20 * 1024 * 1024 ||
-                    !is_uploaded_file($foto['tmp_name'])) {
-                    $_SESSION['flash_msg'] = ['tipo'=>'error','texto'=>'Falha no envio da foto (limite: 20 MB).'];
+            // Valida foto de perfil e mídias adicionais separadamente para nunca sobrescrever a foto de perfil
+            $fotoPerfil = $_FILES['foto_perfil'] ?? ($_FILES['foto_animal'] ?? null);
+            $midiasExtras = $_FILES['midias_extras'] ?? ($_FILES['midias_animal'] ?? null);
+
+            require_once __DIR__ . '/../models/FotoAnimal.php';
+            $temFotoPerfil = $fotoPerfil && ($fotoPerfil['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE;
+            $temMidiasExtras = FotoAnimal::temArquivosEnviados($midiasExtras);
+
+            if ($temFotoPerfil) {
+                if ($fotoPerfil['error'] !== UPLOAD_ERR_OK || $fotoPerfil['size'] > 20 * 1024 * 1024 ||
+                    !is_uploaded_file($fotoPerfil['tmp_name'])) {
+                    $_SESSION['flash_msg'] = ['tipo'=>'error','texto'=>'Falha no envio da foto de perfil (limite: 20 MB).'];
                     header('Location: index.php?pagina=doar'); exit;
                 }
-                $fotoMime = (new finfo(FILEINFO_MIME_TYPE))->file($foto['tmp_name']);
-                if (!in_array($fotoMime, ['image/jpeg','image/png','image/webp','video/mp4','video/webm'], true)) {
-                    $_SESSION['flash_msg'] = ['tipo'=>'error','texto'=>'Escolha uma imagem JPG, PNG, WebP ou vídeo MP4/WebM válido.'];
+                $fotoMime = (new finfo(FILEINFO_MIME_TYPE))->file($fotoPerfil['tmp_name']);
+                if (!in_array($fotoMime, ['image/jpeg','image/png','image/webp'], true)) {
+                    $_SESSION['flash_msg'] = ['tipo'=>'error','texto'=>'A foto de perfil deve ser uma imagem JPG, PNG ou WebP válida.'];
                     header('Location: index.php?pagina=doar'); exit;
                 }
             }
 
-            $novoId = $this->animalModel->cadastrarParaDoacao($nome, $porte, $idade, $sexo, $cachorro, $observacao);
-            if ($novoId && ($temMultiMidias || $fotoMime)) {
-                require_once __DIR__ . '/../models/FotoAnimal.php';
-                $salvou = $temMultiMidias
-                    ? !empty(FotoAnimal::salvarVarias((int)$novoId, $midiasUpload))
-                    : FotoAnimal::salvar((int)$novoId, $foto);
-                if (!$salvou) {
-                    $_SESSION['flash_msg']=['tipo'=>'warning','texto'=>'Animal cadastrado, mas não foi possível salvar as mídias.'];
+            $idOngLogada = !empty($_SESSION['usuario_id']) ? (int)$_SESSION['usuario_id'] : null;
+            $novoId = $this->animalModel->cadastrarParaDoacao($nome, $porte, $idade, $sexo, $cachorro, $observacao, 'Disponivel', $idOngLogada);
+            if ($novoId && ($temFotoPerfil || $temMidiasExtras)) {
+                $resultadoMidia = FotoAnimal::salvarPerfilEMidias(
+                    (int)$novoId,
+                    $temFotoPerfil ? $fotoPerfil : null,
+                    $temMidiasExtras ? $midiasExtras : null
+                );
+                if (($temFotoPerfil && !$resultadoMidia['perfil_ok']) || ($temMidiasExtras && empty($resultadoMidia['extras']))) {
+                    $_SESSION['flash_msg']=['tipo'=>'warning','texto'=>'Animal cadastrado, mas nem todas as mídias puderam ser salvas.'];
                 }
             }
 
@@ -214,6 +261,7 @@ class HomeController {
         $usuarioLogado = [
             'id' => $_SESSION['usuario_id'] ?? null,
             'nome' => $_SESSION['usuario_nome'] ?? null,
+            'email' => $_SESSION['usuario_email'] ?? null,
             'tipo' => $_SESSION['usuario_tipo'] ?? 'usuario'
         ];
 
@@ -237,7 +285,6 @@ class HomeController {
         }
 
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-            header('Location: index.php?pagina=painel_ong'); exit;
             $idAnimal = (int)($_POST['id_animal'] ?? 0);
             $nome = trim($_POST['nome_animal'] ?? '');
             $porte = trim($_POST['porte'] ?? 'Médio');
@@ -253,11 +300,16 @@ class HomeController {
                     'texto' => 'Dados inválidos para edição do animal!'
                 ];
             } else {
+                $anterior = $this->animalModel->buscarPorId($idAnimal);
                 $sucesso = $this->animalModel->atualizarAnimal($idAnimal, $nome, $porte, $idade, $sexo, $cachorro, $status, $observacao);
                 if ($sucesso) {
+                    if ($status === 'Disponivel' && strcasecmp((string)($anterior['status'] ?? ''), 'Disponivel') !== 0) {
+                        require_once __DIR__ . '/../models/AvisoDisponibilidade.php';
+                        (new AvisoDisponibilidade())->notificar($idAnimal, $nome);
+                    }
                     $_SESSION['flash_msg'] = [
                         'tipo' => 'success',
-                        'texto' => "✏️ Informações de " . htmlspecialchars($nome) . " atualizadas com sucesso!"
+                        'texto' => "✏️ Informações de {$nome} atualizadas com sucesso!"
                     ];
                 } else {
                     $_SESSION['flash_msg'] = [
@@ -356,5 +408,72 @@ class HomeController {
         $resultado = $groq->responderAssistente($mensagem, $historico, $petsDisponiveis, $ongs);
         echo json_encode($resultado, JSON_UNESCAPED_UNICODE);
         exit;
+    }
+
+    /**
+     * Dispara um e-mail para a ONG responsável pelo animal quando uma adoção é solicitada.
+     */
+    private function notificarOngAdocao(array $animal, string $mensagemEquipe, bool $usouMensagemPadrao): bool {
+        require_once __DIR__ . '/../models/Ong.php';
+        require_once __DIR__ . '/../services/MailService.php';
+
+        $ongModel = new Ong();
+        $ongResponsavel = null;
+        $idOng = !empty($animal['id_ong']) ? (int)$animal['id_ong'] : (int)($_POST['id_ong_destino'] ?? 0);
+
+        if ($idOng > 0) {
+            $ongResponsavel = $ongModel->buscarPorId($idOng);
+        }
+        if (!$ongResponsavel) {
+            $ongResponsavel = $ongModel->buscarPorId(1);
+        }
+        if (!$ongResponsavel) {
+            $ativas = $ongModel->listarAtivas();
+            $ongResponsavel = $ativas[0] ?? null;
+        }
+
+        $emailDestino = trim((string)($ongResponsavel['email'] ?? ''));
+        if ($emailDestino === '') {
+            $emailDestino = MailService::env('MAIL_ONG_RESPONSAVEL');
+        }
+        if ($emailDestino === '') {
+            $emailDestino = MailService::env('MAIL_FROM');
+        }
+        if ($emailDestino === '' || !filter_var($emailDestino, FILTER_VALIDATE_EMAIL)) {
+            error_log('notificarOngAdocao: nenhum e-mail de ONG responsável encontrado.');
+            return false;
+        }
+
+        $nomeOng = htmlspecialchars((string)($ongResponsavel['nome_ong'] ?? 'Equipe da ONG'), ENT_QUOTES, 'UTF-8');
+        $nomePet = htmlspecialchars((string)($animal['nome'] ?? 'Pet'), ENT_QUOTES, 'UTF-8');
+        $adotanteNome = htmlspecialchars((string)($_SESSION['usuario_nome'] ?? 'Adotante'), ENT_QUOTES, 'UTF-8');
+        $adotanteEmailRaw = trim((string)($_SESSION['usuario_email'] ?? ''));
+        $adotanteEmail = htmlspecialchars($adotanteEmailRaw !== '' ? $adotanteEmailRaw : 'Não informado', ENT_QUOTES, 'UTF-8');
+        $msgHtml = nl2br(htmlspecialchars($mensagemEquipe, ENT_QUOTES, 'UTF-8'));
+        $etiquetaMsg = $usouMensagemPadrao ? 'Mensagem padrão do adotante:' : 'Mensagem enviada pelo adotante:';
+
+        $assunto = "M.A.V.I. — Nova solicitação de adoção para {$animal['nome']}";
+        $corpoHtml = '<div style="font-family:Segoe UI,Arial,sans-serif;max-width:560px;margin:0 auto;padding:24px;background:#fdfaf6;border:1px solid #ebdcd0;border-radius:16px;color:#342820;">'
+            . '<h2 style="color:#d9651e;margin-top:0;">🐾 Nova Solicitação de Adoção</h2>'
+            . '<p style="font-size:15px;line-height:1.6;">Olá, <strong>' . $nomeOng . '</strong>! Um usuário confirmou interesse em adotar um animal sob sua responsabilidade.</p>'
+            . '<div style="background:#ffffff;border:1px solid #ebdcd0;border-radius:12px;padding:14px 16px;margin:14px 0;">'
+            . '<p style="margin:4px 0;"><strong>Animal:</strong> ' . $nomePet . ' (' . htmlspecialchars((string)($animal['especie'] ?? ''), ENT_QUOTES, 'UTF-8') . ' • ' . htmlspecialchars((string)($animal['porte'] ?? ''), ENT_QUOTES, 'UTF-8') . ' • ' . htmlspecialchars((string)($animal['sexo'] ?? ''), ENT_QUOTES, 'UTF-8') . ')</p>'
+            . '<p style="margin:4px 0;"><strong>Adotante:</strong> ' . $adotanteNome . '</p>'
+            . '<p style="margin:4px 0;"><strong>E-mail do adotante:</strong> ' . $adotanteEmail . '</p>'
+            . '</div>'
+            . '<div style="background:#fff3e8;border-left:4px solid #d9651e;border-radius:0 10px 10px 0;padding:12px 16px;margin:14px 0;">'
+            . '<strong style="display:block;color:#b84e12;margin-bottom:6px;">' . $etiquetaMsg . '</strong>'
+            . '<p style="margin:0;font-size:14px;line-height:1.55;">' . $msgHtml . '</p>'
+            . '</div>'
+            . '<small style="color:#948275;">Notificação automática enviada pelo sistema M.A.V.I.</small>'
+            . '</div>';
+
+        return MailService::enviar(
+            $emailDestino,
+            $assunto,
+            $corpoHtml,
+            '',
+            $adotanteEmailRaw !== '' ? $adotanteEmailRaw : null
+        );
     }
 }

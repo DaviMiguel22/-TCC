@@ -3,7 +3,6 @@
 // As variáveis $petDestaque, $outrosPets, $estatisticas, $usuarioLogado e $flash são injetadas pelo HomeController.
 $pageTitle = "M.A.V.I. – " . htmlspecialchars($petDestaque['nome']);
 $bodyClass = 'home-page';
-$headerShowFavorite = true;
 require_once __DIR__ . '/../assets/header.php';
 ?>
 
@@ -49,7 +48,7 @@ require_once __DIR__ . '/../assets/header.php';
 <?php if (!empty($flash)): ?>
     <div class="alerts-container">
         <div class="alert alert-<?= htmlspecialchars($flash['tipo'] ?? 'info') ?>">
-            <span><?= $flash['texto'] ?? '' ?></span>
+            <span><?= htmlspecialchars($flash['texto'] ?? '') ?></span>
             <button type="button" class="btn-link" onclick="this.parentElement.remove()" aria-label="Fechar mensagem">&times;</button>
         </div>
     </div>
@@ -66,7 +65,7 @@ require_once __DIR__ . '/../assets/header.php';
             <p><?= htmlspecialchars($petDestaque['historia']) ?></p>
 
             <p>
-                Com cuidados contínuos, alimentação de qualidade e muito carinho, ela começou
+                Com cuidados contínuos, alimentação de qualidade e muito carinho, ele começou
                 a recuperar sua vitalidade e, principalmente, a confiança nas pessoas.
             </p>
 
@@ -77,7 +76,7 @@ require_once __DIR__ . '/../assets/header.php';
                 </div>
                 <div>
                     <strong>📍 <?= htmlspecialchars($petDestaque['local_resgate']) ?></strong>
-                    <small>Local encontrada</small>
+                    <small>Local encontrado</small>
                 </div>
             </div>
         </div>
@@ -90,7 +89,7 @@ require_once __DIR__ . '/../assets/header.php';
 
     <!-- LINHA DO TEMPO -->
     <section class="timeline reveal">
-        <h2>A jornada de transformação da <?= htmlspecialchars($petDestaque['nome']) ?></h2>
+        <h2>A jornada de transformação do <?= htmlspecialchars($petDestaque['nome']) ?></h2>
 
         <div class="timeline-line">
             <?php foreach ($petDestaque['timeline'] as $passo): ?>
@@ -108,7 +107,7 @@ require_once __DIR__ . '/../assets/header.php';
     <!-- RECUPERADA E ADOTADA / DEPOIMENTO -->
     <section class="adopted-card reveal">
         <div class="adopted-image">
-            <img src="<?= htmlspecialchars($petDestaque['fotos']['recuperada']) ?>" alt="<?= htmlspecialchars($petDestaque['nome']) ?> recuperada">
+            <img src="<?= htmlspecialchars($petDestaque['fotos']['recuperada']) ?>" alt="<?= htmlspecialchars($petDestaque['nome']) ?> recuperado">
         </div>
 
         <div class="adopted-text">
@@ -116,7 +115,7 @@ require_once __DIR__ . '/../assets/header.php';
             <h2>O final feliz que virou um novo começo</h2>
 
             <p>
-                Hoje, <?= htmlspecialchars($petDestaque['nome']) ?> está completamente saudável e alegre. Ela adora brincar, passear e retribuir todo carinho recebido.
+                Hoje, <?= htmlspecialchars($petDestaque['nome']) ?> está completamente saudável e alegre. Ele adora brincar, passear e retribuir todo carinho recebido.
             </p>
 
             <p class="highlight">
@@ -134,8 +133,8 @@ require_once __DIR__ . '/../assets/header.php';
     <section class="info-section reveal" id="informacoes">
         <div class="section-heading">
             <span>🐾</span>
-            <h2>Informações da <?= htmlspecialchars($petDestaque['nome']) ?></h2>
-            <p>Tudo o que você precisa saber sobre o perfil e as características dela.</p>
+            <h2>Informações do <?= htmlspecialchars($petDestaque['nome']) ?></h2>
+            <p>Tudo o que você precisa saber sobre o perfil e as características dele.</p>
         </div>
 
         <div class="info-grid">
@@ -146,7 +145,7 @@ require_once __DIR__ . '/../assets/header.php';
             </article>
 
             <article class="info-box">
-                <span>♀</span>
+                <span><?= ($petDestaque['sexo'] ?? '') === 'Macho' ? '♂' : '♀' ?></span>
                 <small>Sexo</small>
                 <strong><?= htmlspecialchars($petDestaque['sexo']) ?></strong>
             </article>
@@ -186,14 +185,14 @@ require_once __DIR__ . '/../assets/header.php';
     <section class="gallery reveal" id="galeria">
         <div class="section-heading">
             <span>📸</span>
-            <h2>Momentos da <?= htmlspecialchars($petDestaque['nome']) ?></h2>
+            <h2>Momentos do <?= htmlspecialchars($petDestaque['nome']) ?></h2>
             <p>Registros da rotina e da evolução emocionante de um resgate cheio de amor.</p>
         </div>
 
         <div class="gallery-grid">
-            <img src="assets/img/mel-resgate.jpg" alt="Fread no resgate">
-            <img src="<?= htmlspecialchars($petDestaque['fotos']['recuperada']) ?>" alt="Fread recuperada">
-            <img src="assets/img/mel-adotada.jpg" alt="Fread com sua família">
+            <img src="assets/img/mel-resgate.jpg" alt="Fred no resgate">
+            <img src="<?= htmlspecialchars($petDestaque['fotos']['recuperada']) ?>" alt="Fred recuperado">
+            <img src="assets/img/mel-adotada.jpg" alt="Fred com sua família">
         </div>
     </section>
 
@@ -202,7 +201,7 @@ require_once __DIR__ . '/../assets/header.php';
         <div class="section-heading">
             <span>🐶 🐱</span>
             <h2>Conheça Outros Amigos para Adoção</h2>
-            <p>Assim como a <?= htmlspecialchars($petDestaque['nome']) ?>, estes animais estão prontos para receber um novo lar cheio de carinho.</p>
+            <p>Assim como o <?= htmlspecialchars($petDestaque['nome']) ?>, estes animais estão prontos para receber um novo lar cheio de carinho.</p>
         </div>
 
         <div class="pet-grid">
@@ -223,7 +222,7 @@ require_once __DIR__ . '/../assets/header.php';
                         </div>
                         <p class="pet-card-desc"><?= htmlspecialchars($p['obs']) ?></p>
                         <div class="pet-card-actions">
-                            <button type="button" class="btn btn-sm btn-primary btn-block" onclick='abrirModalPet(<?= json_encode($p) ?>)'>
+                            <button type="button" class="btn btn-sm btn-primary btn-block" onclick='abrirModalPet(<?= json_encode($p, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT) ?>)'>
                                 Ver Detalhes 🐾
                             </button>
                         </div>
@@ -290,18 +289,18 @@ require_once __DIR__ . '/../assets/header.php';
         </div>
     </section>
 
-    <!-- CALL TO ACTION / ADOÇÃO -->
+    <!-- CALL TO ACTION / APOIO -->
     <section class="cta reveal" id="adocao">
         <div>
             <span>❤️</span>
-            <h2>Histórias como a da <?= htmlspecialchars($petDestaque['nome']) ?> podem se repetir!</h2>
-            <p>Adote com responsabilidade, apoie um abrigo ou compartilhe para ajudar outros patudos a encontrarem uma família protetora.</p>
+            <h2>Histórias como a do <?= htmlspecialchars($petDestaque['nome']) ?> podem se repetir!</h2>
+            <p>Adote com responsabilidade, apoie um abrigo com doações ou compartilhe para ajudar outros patudos a encontrarem uma família protetora.</p>
         </div>
 
         <div class="cta-buttons">
-            <button type="button" class="btn btn-primary primary" onclick="abrirModalAdocao(<?= $petDestaque['id'] ?>, '<?= htmlspecialchars($petDestaque['nome']) ?>')">
-                Quero Adotar a <?= htmlspecialchars($petDestaque['nome']) ?> ❤️
-            </button>
+            <a href="index.php?pagina=doacao" class="btn btn-primary primary">
+                Fazer uma Doação ❤️
+            </a>
             <a href="index.php?pagina=animais" class="btn btn-secondary secondary">
                 Ver todos os pets
             </a>
@@ -394,17 +393,7 @@ require_once __DIR__ . '/../assets/header.php';
                     <textarea class="form-control" id="obsAdocao" name="mensagem" rows="3" placeholder="Conte um pouco sobre sua rotina, residência e experiência com pets..."></textarea>
                 </div>
 
-                <div class="form-group recommendation-preferences" style="margin: 16px 0;">
-                    <label style="display:flex;gap:10px;align-items:flex-start;cursor:pointer;">
-                        <input type="checkbox" name="aviso_sms" value="1" onchange="this.closest('.form-group').querySelector('.telefone-aviso').hidden=!this.checked" style="width:18px;height:18px;accent-color:var(--color-primary);margin-top:2px;">
-                        <span>Quero receber um SMS quando este animal voltar a ficar disponível para adoção (opcional).</span>
-                    </label>
-                    <div class="telefone-aviso" hidden style="margin-top:14px;padding-top:12px;border-top:1px solid var(--color-border);">
-                        <label for="celular_aviso">Celular com DDD</label>
-                        <input type="tel" id="celular_aviso" name="celular_aviso" class="form-control" placeholder="(11) 99999-9999" maxlength="20" autocomplete="tel">
-                        <small>Ao marcar, autorizo o M.A.V.I. a usar este número exclusivamente para este aviso.</small>
-                    </div>
-                </div>
+                <?php require __DIR__ . '/../assets/aviso_disponibilidade_campos.php'; ?>
 
                 <button type="submit" class="btn btn-primary btn-block btn-lg">
                     Confirmar Solicitação de Adoção ❤️
@@ -487,21 +476,14 @@ require_once __DIR__ . '/../assets/header.php';
         }
     }, { passive: true });
 
-    // Alternância do botão de Favorito
-    function toggleFavorito() {
-        const btn = document.getElementById('favoriteBtn');
-        btn.classList.toggle('liked');
-        if (btn.classList.contains('liked')) {
-            btn.innerHTML = '❤️';
-        } else {
-            btn.innerHTML = '♡';
-        }
-    }
-
     // Funções dos Modais
-    function abrirModalAdocao(idAnimal, nomeAnimal) {
+    function abrirModalAdocao(idAnimal, nomeAnimal, idOng = null) {
         document.getElementById('campoIdAnimal').value = idAnimal;
         document.getElementById('modalAdocaoSubtitulo').innerText = `Você está solicitando a adoção de: ${nomeAnimal}`;
+        const grupoOng = document.getElementById('grupoOngDestino');
+        if (grupoOng) {
+            grupoOng.hidden = Boolean(idOng);
+        }
         document.getElementById('modalAdocao').style.display = 'flex';
     }
 
@@ -521,7 +503,7 @@ require_once __DIR__ . '/../assets/header.php';
     function iniciarAdocaoPetModal() {
         if (petSelecionadoModal) {
             fecharModal('modalPetDetalhes');
-            abrirModalAdocao(petSelecionadoModal.id, petSelecionadoModal.nome);
+            abrirModalAdocao(petSelecionadoModal.id, petSelecionadoModal.nome, petSelecionadoModal.id_ong || null);
         }
     }
 
@@ -551,8 +533,8 @@ require_once __DIR__ . '/../assets/header.php';
     function compartilhar() {
         if (navigator.share) {
             navigator.share({
-                title: 'M.A.V.I. - Adote a Fread!',
-                text: 'Conheça a linda história da Fread no projeto M.A.V.I. e ajude a transformar vidas!',
+                title: 'M.A.V.I. - Conheça o Fred!',
+                text: 'Conheça a linda história do Fred no projeto M.A.V.I. e ajude a transformar vidas!',
                 url: window.location.href
             }).catch(() => {});
         } else {

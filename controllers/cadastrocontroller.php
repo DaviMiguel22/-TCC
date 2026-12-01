@@ -81,6 +81,12 @@ class CadastroController {
             exit;
         }
 
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $_SESSION['erro_cadastro'] = "Por favor, informe um e-mail válido para a ONG!";
+            header('Location: index.php?pagina=cadastro&tipo=ong');
+            exit;
+        }
+
         if ($senha !== $confirmaSenha) {
             $_SESSION['erro_cadastro'] = "As senhas digitadas não coincidem!";
             header('Location: index.php?pagina=cadastro&tipo=ong');
@@ -105,6 +111,7 @@ class CadastroController {
 
         if ($sucesso) {
             unset($_SESSION['dados_form_cadastro']);
+            session_regenerate_id(true);
 
             $novaOng = $this->ongModel->buscarPorEmail($email);
             if ($novaOng) {
@@ -118,7 +125,7 @@ class CadastroController {
 
             $_SESSION['flash_msg'] = [
                 'tipo' => 'success',
-                'texto' => "🎉 ONG cadastrada com sucesso! Bem-vinda à rede M.A.V.I., " . htmlspecialchars($nomeOng) . "! 🏛️"
+                'texto' => "🎉 ONG cadastrada com sucesso! Bem-vinda à rede M.A.V.I., {$nomeOng}! 🏛️"
             ];
 
             header('Location: index.php?pagina=home');
@@ -162,6 +169,12 @@ class CadastroController {
             exit;
         }
 
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $_SESSION['erro_cadastro'] = "Por favor, informe um e-mail válido!";
+            header('Location: index.php?pagina=cadastro');
+            exit;
+        }
+
         if ($senha !== $confirmaSenha) {
             $_SESSION['erro_cadastro'] = "As senhas digitadas não coincidem!";
             header('Location: index.php?pagina=cadastro');
@@ -195,6 +208,7 @@ class CadastroController {
 
         if ($sucesso) {
             unset($_SESSION['dados_form_cadastro']);
+            session_regenerate_id(true);
 
             $novoUsuario = $this->usuarioModel->buscarPorEmail($email);
             if ($novoUsuario) {
@@ -209,7 +223,7 @@ class CadastroController {
 
             $_SESSION['flash_msg'] = [
                 'tipo' => 'success',
-                'texto' => "🎉 Conta criada com sucesso! Bem-vindo(a) ao M.A.V.I., " . htmlspecialchars($nome) . "!"
+                'texto' => "🎉 Conta criada com sucesso! Bem-vindo(a) ao M.A.V.I., {$nome}!"
             ];
 
             header('Location: index.php?pagina=home');

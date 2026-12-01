@@ -134,7 +134,7 @@ class LoginController {
 
         $_SESSION['flash_msg'] = [
             'tipo' => 'success',
-            'texto' => "Bem-vindo(a) de volta, " . htmlspecialchars($usuario['nome']) . "! 🐾"
+            'texto' => "Bem-vindo(a) de volta, {$usuario['nome']}! 🐾"
         ];
     }
 
@@ -149,7 +149,7 @@ class LoginController {
 
         $_SESSION['flash_msg'] = [
             'tipo' => 'success',
-            'texto' => "Bem-vinda de volta, " . htmlspecialchars($ong['nome_ong']) . "! 🏛️🐾"
+            'texto' => "Bem-vinda de volta, {$ong['nome_ong']}! 🏛️🐾"
         ];
     }
 

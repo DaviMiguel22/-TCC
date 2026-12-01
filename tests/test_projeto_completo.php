@@ -1,0 +1,210 @@
+<?php
+/**
+ * Suíte completa de testes automatizados do projeto M.A.V.I. (TCC).
+ * Execução: C:\xampp\php\php.exe tests/test_projeto_completo.php
+ */
+
+$root = dirname(__DIR__);
+require_once $root . '/config/database.php';
+require_once $root . '/models/Animal.php';
+require_once $root . '/models/Ong.php';
+require_once $root . '/models/Doacao.php';
+require_once $root . '/models/AvisoDisponibilidade.php';
+require_once $root . '/models/Denuncia.php';
+require_once $root . '/models/FotoAnimal.php';
+require_once $root . '/services/MailService.php';
+
+$passou = 0;
+$falhou = 0;
+
+function check(bool $condicao, string $descricao): void {
+    global $passou, $falhou;
+    if ($condicao) {
+        $passou++;
+        echo "[PASS] {$descricao}\n";
+    } else {
+        $falhou++;
+        echo "[FAIL] {$descricao}\n";
+    }
+}
+
+echo "=== 1. SINTAXE PHP E INTEGRIDADE DE ARQUIVOS ===\n";
+$it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root));
+$phpFiles = [];
+foreach ($it as $file) {
+    if (!$file->isFile() || $file->getExtension() !== 'php') continue;
+    $path = $file->getPathname();
+    if (stripos($path, DIRECTORY_SEPARATOR . 'lixeira' . DIRECTORY_SEPARATOR) !== false) continue;
+    $phpFiles[] = $path;
+}
+$lintErros = 0;
+foreach ($phpFiles as $pf) {
+    $out = [];
+    $code = 0;
+    exec('"' . PHP_BINARY . '" -l ' . escapeshellarg($pf) . ' 2>&1', $out, $code);
+    if ($code !== 0) {
+        $lintErros++;
+        echo "  Lint erro em {$pf}: " . implode(' ', $out) . "\n";
+    }
+}
+check($lintErros === 0 && count($phpFiles) >= 25, 'Todos os ' . count($phpFiles) . ' arquivos PHP passaram no php -l');
+
+$assetsObrigatorios = [
+    'data/css/style.css',
+    'assets/js/geolocalizacao.js',
+    'assets/aviso_disponibilidade_campos.php',
+    'assets/img/logo-mavi.jpg',
+    'assets/img/hero-fread.jpg',
+    'assets/img/mel-galeria.jpg',
+];
+foreach ($assetsObrigatorios as $rel) {
+    check(is_file($root . '/' . $rel), "Asset presente no disco: {$rel}");
+}
+
+echo "\n=== 2. MODELS, FALLBACKS E VALIDAÇÕES ===\n";
+$animalModel = new Animal();
+$destaque = $animalModel->buscarDestaque();
+check(($destaque['nome'] ?? '') === 'Fred' && ($destaque['sexo'] ?? '') === 'Macho', 'Animal destaque atualizado para Fred (Macho)');
+
+$fbPets = $animalModel->obterAnimaisFallback();
+check(count($fbPets) === 8 && ($fbPets[0]['nome'] ?? '') === 'Fred' && ($fbPets[0]['status'] ?? '') === 'Adotado', 'Fallback de animais retorna 8 pets com Fred Adotado');
+
+$refMidias = new ReflectionMethod(Animal::class, 'midiasDoAnimal');
+$refMidias->setAccessible(true);
+$mPerfilEExtras = $refMidias->invoke(null, 50, true, 'https://proj.supabase.co/storage/v1/object/public/animais/animais/50/capa.jpg', [
+    ['tipo' => 'video', 'url' => 'https://proj.supabase.co/storage/v1/object/public/animais/animais/50/clip.mp4'],
+    ['tipo' => 'image', 'url' => 'https://images.unsplash.com/photo-fake?w=500'],
+]);
+check(count($mPerfilEExtras) === 2 && strpos($mPerfilEExtras[0]['url'], 'capa.jpg') !== false && $mPerfilEExtras[1]['tipo'] === 'video', 'midiasDoAnimal preserva foto de perfil, mantém vídeo extra e filtra imagem genérica');
+
+$mSistemaEExtras = $refMidias->invoke(null, 2, true, null, [
+    ['tipo' => 'video', 'url' => 'https://proj.supabase.co/storage/v1/object/public/animais/animais/2/clip.mp4'],
+]);
+check(count($mSistemaEExtras) === 2 && strpos($mSistemaEExtras[0]['url'], 'unsplash.com') !== false && $mSistemaEExtras[1]['tipo'] === 'video', 'midiasDoAnimal preserva imagem padrão do sistema quando há apenas extras');
+
+$mSemFoto = $refMidias->invoke(null, 3, true, null, null);
+check(count($mSemFoto) === 1, 'Pet sem foto própria exibe exatamente 1 imagem do sistema');
+
+// Fake DB para testar fallback de coluna opcional (id_ong e mensagem)
+class FakeResilientDb {
+    public $inserts = [];
+    public function insert($table, array $data) {
+        $this->inserts[] = [$table, $data];
+        if (isset($data['id_ong']) || isset($data['mensagem'])) {
+            throw new Exception('Column does not exist in schema cache');
+        }
+        if ($table === 'doar_animal') return [['id_animal' => 999]];
+        return [['id_adocoes' => 888]];
+    }
+    public function select($t, $c = '*', $f = [], $o = null, $l = null) { return []; }
+    public function update($t, $d, $f) { return []; }
+}
+$fakeDb = new FakeResilientDb();
+$animalFake = new Animal($fakeDb);
+$idNovo = $animalFake->cadastrarParaDoacao('Rex', 'Médio', 2, 'M', 1, 'Dócil', 'Disponivel', 5);
+check($idNovo === 999, 'Animal::cadastrarParaDoacao faz fallback seguro se coluna id_ong não existir');
+$okAdocao = $animalFake->solicitarAdocao(1, 999, 'Quero adotar!');
+check($okAdocao === true, 'Animal::solicitarAdocao faz fallback seguro se coluna mensagem não existir');
+
+$ongModel = new Ong();
+$doacaoModel = new Doacao();
+check(count($ongModel->obterOngsFallback()) >= 2 && count($doacaoModel->obterOngsFallback()) >= 2, 'Fallbacks de Ong e Doacao íntegros');
+
+$aviso = new AvisoDisponibilidade();
+check($aviso->inscrever(1, 1, '', '', false, false) === false, 'AvisoDisponibilidade rejeita envio sem canal selecionado');
+check($aviso->inscrever(1, 1, '1234', '', true, false) === false, 'AvisoDisponibilidade rejeita telefone inválido');
+check($aviso->inscrever(1, 1, '', 'invalido@', false, true) === false, 'AvisoDisponibilidade rejeita e-mail inválido');
+
+$opcoesDen = Denuncia::opcoesPorTipo();
+check(count($opcoesDen['dono_abusivo']) >= 5 && count($opcoesDen['animal_abandonado']) >= 5, 'Denuncia possui múltiplas opções para dono abusivo e animal abandonado');
+check(Denuncia::rotuloTipo('animal_abandonado') === 'Animal Abandonado na Rua', 'Denuncia::rotuloTipo retorna rótulo correto');
+
+check(FotoAnimal::temArquivosEnviados(['name' => [''], 'error' => [UPLOAD_ERR_NO_FILE]]) === false, 'FotoAnimal::temArquivosEnviados detecta upload vazio');
+check(FotoAnimal::temArquivosEnviados(['name' => ['v.mp4'], 'error' => [UPLOAD_ERR_OK]]) === true, 'FotoAnimal::temArquivosEnviados detecta arquivo válido');
+check(MailService::enviar('email-invalido', 'Teste', '<p>Oi</p>') === false, 'MailService rejeita destinatário inválido');
+
+echo "\n=== 3. SEGURANÇA, ESCAPE XSS E RENDERIZAÇÃO DE VIEWS ===\n";
+if (session_status() === PHP_SESSION_NONE) {
+    @session_start();
+}
+$_SESSION['usuario_id'] = 7;
+$_SESSION['usuario_tipo'] = 'ong';
+$_SESSION['usuario_nome'] = 'Associação Protetora de Animais do Brasil';
+$_SESSION['usuario_email'] = 'contato@ongteste.org';
+
+ob_start();
+include $root . '/assets/header.php';
+$headerHtml = ob_get_clean();
+check(strpos($headerHtml, 'themeToggleBtn') !== false, 'Header contém botão de alternância de tema');
+check(strpos($headerHtml, 'pagina=denunciar') !== false, 'Header contém link para Denunciar');
+check(strpos($headerHtml, 'title="Associação Protetora de Animais do Brasil"') !== false, 'Header preserva nome completo da ONG no tooltip title');
+check(strpos($headerHtml, '>Associação Pr...<') !== false, 'Header simplifica o nome longo exibido no badge');
+
+$petDestaque = $animalModel->buscarDestaque();
+$outrosPets = [['id' => 2, 'nome' => "Cão D'Água", 'status' => 'Disponivel', 'imagem' => 'assets/img/mel-galeria.jpg', 'porte' => 'Médio', 'idade' => '2 anos', 'sexo' => 'Macho', 'obs' => "Brincalhão <script>alert(1)</script>", 'id_ong' => 1]];
+$estatisticas = ['resgatados' => 120, 'adotados' => 86, 'disponiveis' => 10, 'familias' => 98];
+$usuarioLogado = ['id' => 7, 'nome' => 'Tester', 'email' => 'teste@mavi.org', 'tipo' => 'usuario'];
+$ongsLista = $doacaoModel->obterOngsFallback();
+$flash = ['tipo' => 'info', 'texto' => '<script>xss()</script>'];
+ob_start();
+include $root . '/views/home.php';
+$homeRender = ob_get_clean();
+check(strpos($homeRender, '&lt;script&gt;xss()&lt;/script&gt;') !== false, 'home.php escapa corretamente mensagens flash contra XSS');
+check(strpos($homeRender, 'D\u0027\u00c1gua') !== false || strpos($homeRender, 'D\u0027Água') !== false, 'home.php usa JSON_HEX_APOS no onclick do catálogo');
+check(strpos($homeRender, 'Fazer uma Doação') !== false && strpos($homeRender, 'Quero Adotar a Fread') === false, 'home.php possui botão final de Doação sem menção a Fread');
+
+echo "\n=== 4. ROTAS HTTP E CONTROLE DE ACESSO (APACHE LOCALHOST) ===\n";
+function httpGetNoFollow(string $url): array {
+    $ctx = stream_context_create(['http' => ['method' => 'GET', 'follow_location' => 0, 'ignore_errors' => true, 'timeout' => 10]]);
+    $body = @file_get_contents($url, false, $ctx);
+    $status = 0;
+    foreach (($http_response_header ?? []) as $h) {
+        if (preg_match('~^HTTP/\S+\s+(\d{3})~', $h, $m)) $status = (int)$m[1];
+    }
+    return ['status' => $status, 'body' => (string)$body, 'headers' => $http_response_header ?? []];
+}
+
+$baseUrl = 'http://localhost/TCC';
+$publicPages = ['home', 'animais', 'ongs', 'doacao', 'denunciar', 'login', 'cadastro'];
+foreach ($publicPages as $pg) {
+    $res = httpGetNoFollow("{$baseUrl}/index.php?pagina={$pg}");
+    $semErroPhp = !preg_match('/(Fatal error|Parse error|Warning:|Notice:|Uncaught )/i', $res['body']);
+    check($res['status'] === 200 && $semErroPhp && strlen($res['body']) > 2000, "Rota pública ?pagina={$pg} retorna HTTP 200 sem erros PHP");
+}
+
+foreach (['denunciar', 'cadastro', 'ongs'] as $locPg) {
+    $res = httpGetNoFollow("{$baseUrl}/index.php?pagina={$locPg}");
+    check(strpos($res['body'], 'assets/js/geolocalizacao.js') !== false && strpos($res['body'], 'geo-permission-bar') !== false, "Página {$locPg} inclui geolocalização automática com pedido de permissão");
+}
+
+$rotasProtegidas = [
+    'index.php?pagina=painel_ong',
+    'index.php?pagina=doar',
+    'index.php?pagina=home&acao=editar_pet',
+    'index.php?pagina=denunciar&acao=atualizar_status',
+    'index.php?pagina=animais&acao=adotar',
+];
+foreach ($rotasProtegidas as $rp) {
+    $res = httpGetNoFollow("{$baseUrl}/{$rp}");
+    $loc = implode("\n", $res['headers']);
+    check($res['status'] === 302 && stripos($loc, 'pagina=login') !== false, "Rota protegida {$rp} redireciona visitante não autenticado para login (HTTP 302)");
+}
+
+$denGetReg = httpGetNoFollow("{$baseUrl}/index.php?pagina=denunciar&acao=registrar");
+check($denGetReg['status'] === 405, 'Rota ?pagina=denunciar&acao=registrar rejeita GET com HTTP 405');
+
+$assistGet = httpGetNoFollow("{$baseUrl}/index.php?pagina=assistente");
+check($assistGet['status'] === 405, 'Endpoint ?pagina=assistente rejeita GET com HTTP 405');
+
+$cssRes = httpGetNoFollow("{$baseUrl}/data/css/style.css");
+$geoRes = httpGetNoFollow("{$baseUrl}/assets/js/geolocalizacao.js");
+check($cssRes['status'] === 200 && $geoRes['status'] === 200, 'Arquivos estáticos style.css e geolocalizacao.js retornam HTTP 200');
+
+$health1 = httpGetNoFollow("{$baseUrl}/health.php");
+$health2 = httpGetNoFollow("{$baseUrl}/index.php?pagina=health");
+check($health1['status'] === 200 && strpos($health1['body'], '"status":"ok"') !== false, 'Endpoint /health.php retorna HTTP 200 JSON ok');
+check($health2['status'] === 200 && strpos($health2['body'], '"status":"ok"') !== false, 'Rota ?pagina=health retorna HTTP 200 JSON ok');
+check(is_file($root . '/Dockerfile') && is_file($root . '/render.yaml') && is_file($root . '/.dockerignore'), 'Arquivos de deploy Render (Dockerfile, render.yaml, .dockerignore) presentes');
+
+echo "\nResumo: {$passou} passaram, {$falhou} falharam.\n";
+exit($falhou > 0 ? 1 : 0);

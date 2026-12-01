@@ -1,5 +1,5 @@
 <?php
-if (session_status() === PHP_SESSION_NONE) {
+if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
     session_start();
 }
 
@@ -17,11 +17,21 @@ $paginaAtual = $_GET['pagina'] ?? 'home';
     <title><?= htmlspecialchars($pageTitle) ?></title>
     <link rel="icon" type="image/jpeg" href="assets/img/logo-mavi.jpg">
 
-    <link rel="stylesheet" href="data/css/style.css">
+    <link rel="stylesheet" href="data/css/style.css?v=<?= @filemtime(__DIR__ . '/../data/css/style.css') ?: '1' ?>">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+        (function() {
+            try {
+                var salvo = localStorage.getItem('mavi_theme');
+                var prefereEscuro = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+                var tema = salvo ? salvo : (prefereEscuro ? 'dark' : 'light');
+                document.documentElement.setAttribute('data-theme', tema);
+            } catch (e) {}
+        })();
+    </script>
 </head>
 <body class="<?= htmlspecialchars($bodyClass) ?>">
 
@@ -45,6 +55,7 @@ $paginaAtual = $_GET['pagina'] ?? 'home';
                 <li><a href="index.php?pagina=ongs" class="nav-link <?= $paginaAtual === 'ongs' ? 'active' : '' ?>"><i class="fa-solid fa-building-ngo" aria-hidden="true"></i> ONGs</a></li>
                 <li><a href="index.php?pagina=animais" class="nav-link <?= $paginaAtual === 'animais' ? 'active' : '' ?>"><i class="fa-solid fa-paw" aria-hidden="true"></i> Quero Adotar</a></li>
                 <li><a href="index.php?pagina=doacao" class="nav-link <?= $paginaAtual === 'doacao' ? 'active' : '' ?>"><i class="fa-solid fa-hand-holding-heart" aria-hidden="true"></i> Como Ajudar</a></li>
+                <li><a href="index.php?pagina=denunciar" class="nav-link <?= $paginaAtual === 'denunciar' ? 'active' : '' ?>"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Denunciar</a></li>
                 <?php if (!empty($_SESSION['usuario_tipo']) && $_SESSION['usuario_tipo'] === 'ong'): ?>
                     <li><a href="index.php?pagina=painel_ong" class="nav-link <?= $paginaAtual === 'painel_ong' ? 'active' : '' ?>"><i class="fa-solid fa-sliders" aria-hidden="true"></i> Gerenciar Pets</a></li>
                     <li><a href="index.php?pagina=doar" class="nav-link <?= $paginaAtual === 'doar' ? 'active' : '' ?>"><i class="fa-solid fa-circle-plus" aria-hidden="true"></i> Doar Pet</a></li>
@@ -59,10 +70,34 @@ $paginaAtual = $_GET['pagina'] ?? 'home';
         </nav>
 
         <div class="header-actions">
-            <?php if (isset($_SESSION['usuario_id'])): ?>
-                <span class="user-badge nav-user" title="Usuário conectado">
+            <?php if (isset($_SESSION['usuario_id'])):
+                $nomeCompletoHeader = trim((string)($_SESSION['usuario_nome'] ?? 'Minha conta'));
+                $nomeLimpoHeader = preg_replace('/\s+/', ' ', $nomeCompletoHeader);
+                $tipoHeader = (string)($_SESSION['usuario_tipo'] ?? 'usuario');
+                $partesNomeHeader = explode(' ', $nomeLimpoHeader);
+                $encurtarTexto = static function (string $texto, int $limite): string {
+                    if (function_exists('mb_strlen') && function_exists('mb_strimwidth')) {
+                        return mb_strlen($texto, 'UTF-8') > $limite
+                            ? mb_strimwidth($texto, 0, $limite, '...', 'UTF-8')
+                            : $texto;
+                    }
+                    return strlen($texto) > $limite ? substr($texto, 0, $limite - 3) . '...' : $texto;
+                };
+                if ($tipoHeader === 'ong') {
+                    if (count($partesNomeHeader) >= 2) {
+                        $duasPalavras = $partesNomeHeader[0] . ' ' . $partesNomeHeader[1];
+                        $nomeExibicaoHeader = $encurtarTexto($duasPalavras, 16);
+                    } else {
+                        $nomeExibicaoHeader = $encurtarTexto($nomeLimpoHeader, 16);
+                    }
+                } else {
+                    $primeiroNomeHeader = $partesNomeHeader[0] !== '' ? $partesNomeHeader[0] : 'Conta';
+                    $nomeExibicaoHeader = $encurtarTexto($primeiroNomeHeader, 14);
+                }
+            ?>
+                <span class="user-badge nav-user" title="<?= htmlspecialchars($nomeCompletoHeader !== '' ? $nomeCompletoHeader : 'Usuário conectado') ?>">
                     <i class="fa-solid fa-user-circle" aria-hidden="true"></i>
-                    <span><?= htmlspecialchars($_SESSION['usuario_nome'] ?? 'Minha conta') ?></span>
+                    <span><?= htmlspecialchars($nomeExibicaoHeader) ?></span>
                 </span>
                 <a href="index.php?pagina=login&acao=logout" class="btn btn-sm btn-outline-danger">Sair</a>
             <?php else: ?>
@@ -70,13 +105,57 @@ $paginaAtual = $_GET['pagina'] ?? 'home';
                 <a href="index.php?pagina=cadastro" class="btn btn-sm btn-primary">Criar Conta</a>
             <?php endif; ?>
 
-            <?php if (!empty($headerShowFavorite)): ?>
-                <button class="favorite" id="favoriteBtn" type="button" aria-label="Favoritar" onclick="toggleFavorito()">♡</button>
-            <?php endif; ?>
+            <button class="theme-toggle-btn" id="themeToggleBtn" type="button" aria-label="Alternar tema claro/escuro" title="Alternar tema claro/escuro" onclick="toggleMaviTheme()">
+                <i class="fa-solid fa-moon" id="themeToggleIcon" aria-hidden="true"></i>
+            </button>
         </div>
     </div>
 </header>
+<?php if (class_exists('Database') && !Database::isConfigured()): ?>
+    <aside class="demo-mode-banner">
+        <i class="fa-solid fa-circle-info" aria-hidden="true"></i> <strong>Modo Demonstração:</strong> O Supabase ainda não foi configurado no arquivo <code>.env</code>. Navegação ativa com dados de exemplo.
+    </aside>
+<?php endif; ?>
 <script>
+function toggleMaviTheme() {
+    const htmlEl = document.documentElement;
+    const atual = htmlEl.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+    const novo = atual === 'dark' ? 'light' : 'dark';
+    htmlEl.setAttribute('data-theme', novo);
+    try {
+        localStorage.setItem('mavi_theme', novo);
+    } catch (e) {}
+    atualizarIconeTema(novo);
+}
+
+function atualizarIconeTema(tema) {
+    const icon = document.getElementById('themeToggleIcon');
+    const btn = document.getElementById('themeToggleBtn');
+    if (!icon) return;
+    if (tema === 'dark') {
+        icon.className = 'fa-solid fa-sun';
+        if (btn) btn.setAttribute('title', 'Mudar para tema claro');
+    } else {
+        icon.className = 'fa-solid fa-moon';
+        if (btn) btn.setAttribute('title', 'Mudar para tema escuro');
+    }
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    const temaAtual = document.documentElement.getAttribute('data-theme') || 'light';
+    atualizarIconeTema(temaAtual);
+});
+
+if (window.matchMedia) {
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function(e) {
+        if (!localStorage.getItem('mavi_theme')) {
+            const novo = e.matches ? 'dark' : 'light';
+            document.documentElement.setAttribute('data-theme', novo);
+            atualizarIconeTema(novo);
+        }
+    });
+}
+
 function toggleMobileNav() {
     const nav = document.getElementById('navMenu');
     if (nav) {

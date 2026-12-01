@@ -64,12 +64,19 @@ $totalPets = is_array($pets ?? null) ? count($pets) : 0;
 
         <p class="tiktok-sidebar-tip">
             <strong>Dica rápida:</strong><br>
-            Role o mouse ↑↓ para passar de perfil e use ←→ para ver mais fotos/vídeos.
+            Role o mouse ↑↓ ou use as setas para navegar entre os perfis.
         </p>
     </aside>
 
     <!-- ÁREA PRINCIPAL -->
     <section class="tiktok-main-area">
+        <?php if (!empty($flash)): ?>
+            <div class="alert alert-<?= htmlspecialchars($flash['tipo'] ?? 'info') ?>" role="status">
+                <span><?= htmlspecialchars($flash['texto'] ?? '') ?></span>
+                <button type="button" class="btn-link" onclick="this.parentElement.remove()" aria-label="Fechar mensagem">&times;</button>
+            </div>
+        <?php endif; ?>
+
         <?php if (!empty($pets)): ?>
             <!-- MODO 1: FEED TIKTOK WEB -->
             <div class="reels-stage" id="modoReelsSection" aria-label="Feed de perfis de animais">
@@ -345,6 +352,12 @@ $totalPets = is_array($pets ?? null) ? count($pets) : 0;
                         <span><strong>Adotante:</strong></span>
                         <span><?= htmlspecialchars($usuarioLogado['nome']) ?></span>
                     </div>
+                    <?php if (!empty($usuarioLogado['email'])): ?>
+                    <div class="modal-info-item">
+                        <span><strong>E-mail de contato:</strong></span>
+                        <span><?= htmlspecialchars($usuarioLogado['email']) ?></span>
+                    </div>
+                    <?php endif; ?>
                 </div>
 
                 <div class="form-group">
@@ -352,17 +365,7 @@ $totalPets = is_array($pets ?? null) ? count($pets) : 0;
                     <textarea class="form-control" id="obsAdocao" name="mensagem" rows="3" placeholder="Fale um pouco sobre o espaço na sua residência, rotina e sua experiência prévia com animais..."></textarea>
                 </div>
 
-                <div class="form-group recommendation-preferences" style="margin: 16px 0;">
-                    <label style="display:flex;gap:10px;align-items:flex-start;cursor:pointer;">
-                        <input type="checkbox" name="aviso_sms" value="1" onchange="this.closest('.form-group').querySelector('.telefone-aviso').hidden=!this.checked" style="width:18px;height:18px;accent-color:var(--color-primary);margin-top:2px;">
-                        <span>Quero receber um SMS quando este animal voltar a ficar disponível para adoção (opcional).</span>
-                    </label>
-                    <div class="telefone-aviso" hidden style="margin-top:14px;padding-top:12px;border-top:1px solid var(--color-border);">
-                        <label for="celular_aviso">Celular com DDD</label>
-                        <input type="tel" id="celular_aviso" name="celular_aviso" class="form-control" placeholder="(11) 99999-9999" maxlength="20" autocomplete="tel">
-                        <small>Ao marcar, autorizo o M.A.V.I. a usar este número exclusivamente para este aviso.</small>
-                    </div>
-                </div>
+                <?php require __DIR__ . '/../assets/aviso_disponibilidade_campos.php'; ?>
 
                 <button type="submit" class="btn btn-primary btn-block btn-lg">
                     Confirmar Solicitação de Adoção ❤️
@@ -512,6 +515,10 @@ $totalPets = is_array($pets ?? null) ? count($pets) : 0;
         const sub = document.getElementById('modalAdocaoSubtitulo');
         if (sub) {
             sub.innerText = `Você está solicitando a adoção de: ${petAtual.nome}`;
+        }
+        const grupoOng = document.getElementById('grupoOngDestino');
+        if (grupoOng) {
+            grupoOng.hidden = Boolean(petAtual.id_ong);
         }
         document.getElementById('modalAdocao').style.display = 'flex';
     }

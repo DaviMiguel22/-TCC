@@ -97,7 +97,7 @@ $temUsuarioLogado = !empty($usuarioLogado['nome']);
                         <div class="form-row">
                             <div class="form-group">
                                 <label for="email">E-mail</label>
-                                <input type="email" id="email" name="email" class="form-control" maxlength="30" value="<?= htmlspecialchars($usuarioLogado['email'] ?? '') ?>" placeholder="seu@email.com">
+                                <input type="email" id="email" name="email" class="form-control" maxlength="100" value="<?= htmlspecialchars($usuarioLogado['email'] ?? '') ?>" placeholder="seu@email.com">
                             </div>
                             <div class="form-group">
                                 <label for="telefone">WhatsApp</label>

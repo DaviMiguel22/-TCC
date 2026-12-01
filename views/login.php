@@ -24,6 +24,12 @@ require_once __DIR__ . '/../assets/header.php';
                 </button>
             </div>
 
+            <?php if (!empty($flash)): ?>
+                <div class="alert alert-<?= htmlspecialchars($flash['tipo'] ?? 'info') ?>" role="status">
+                    <span><?= htmlspecialchars($flash['texto'] ?? '') ?></span>
+                </div>
+            <?php endif; ?>
+
             <?php if (!empty($erro)): ?>
                 <div class="alert alert-error">
                     <span>⚠️ <?= htmlspecialchars($erro) ?></span>

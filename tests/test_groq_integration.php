@@ -22,7 +22,7 @@ function assertTrue($condicao, string $descricao): void {
 }
 
 $petsMock = [
-    ['id' => 1, 'nome' => 'Fread', 'especie' => 'Cachorro', 'porte' => 'Médio', 'idade' => '2 anos', 'sexo' => 'Fêmea', 'status' => 'Disponivel', 'obs' => 'Dócil e brincalhona'],
+    ['id' => 1, 'nome' => 'Fred', 'especie' => 'Cachorro', 'porte' => 'Médio', 'idade' => '2 anos', 'sexo' => 'Macho', 'status' => 'Disponivel', 'obs' => 'Dócil e brincalhão'],
     ['id' => 2, 'nome' => 'Thor', 'especie' => 'Cachorro', 'porte' => 'Grande', 'idade' => '4 anos', 'sexo' => 'Macho', 'status' => 'Disponivel', 'obs' => 'Protetor e carinhoso'],
     ['id' => 3, 'nome' => 'Mia', 'especie' => 'Gato', 'porte' => 'Pequeno', 'idade' => '1 ano', 'sexo' => 'Fêmea', 'status' => 'Disponivel', 'obs' => 'Calma, ideal para apartamento'],
     ['id' => 4, 'nome' => 'Luna', 'especie' => 'Gato', 'porte' => 'Pequeno', 'idade' => '3 anos', 'sexo' => 'Fêmea', 'status' => 'Disponivel', 'obs' => 'Muito sociável'],
@@ -79,7 +79,7 @@ $groqAssistenteMock = new GroqService('gsk_test_key', 'llama-3.3-70b-versatile',
         'body' => json_encode([
             'choices' => [[
                 'message' => [
-                    'content' => 'Temos a Fread e a Mia disponíveis para adoção! Acesse Quero Adotar para enviar sua solicitação.'
+                    'content' => 'Temos o Fred e a Mia disponíveis para adoção! Acesse Quero Adotar para enviar sua solicitação.'
                 ]
             ]]
         ])
@@ -92,7 +92,7 @@ $resChat = $groqAssistenteMock->responderAssistente(
     $ongsMock
 );
 assertTrue($resChat['ok'] === true && $resChat['fonte'] === 'groq', 'responderAssistente retorna ok=true e fonte=groq');
-assertTrue(strpos($resChat['resposta'], 'Fread') !== false, 'responderAssistente retorna resposta do modelo');
+assertTrue(strpos($resChat['resposta'], 'Fred') !== false, 'responderAssistente retorna resposta do modelo');
 assertTrue(strpos($capturaAssistente['messages'][0]['content'] ?? '', 'M.A.V.I. Matriz') !== false, 'responderAssistente injeta contexto de ONGs e pets no system prompt');
 assertTrue(count($capturaAssistente['messages']) === 4, 'responderAssistente inclui system + 2 histórico + mensagem atual');
 

@@ -12,6 +12,8 @@ class PainelOngController {
     }
     public function index() {
         $animais = $this->model->listarTodos();
+        require_once __DIR__ . '/../models/Denuncia.php';
+        $denuncias = (new Denuncia())->listarParaOng((int)($_SESSION['usuario_id'] ?? 0));
         $flash = $_SESSION['flash_msg'] ?? null;
         unset($_SESSION['flash_msg']);
         $pageTitle = 'Gerenciar animais | M.A.V.I.';
@@ -34,7 +36,7 @@ class PainelOngController {
             $idade === false || $idade < 0 || $idade > 40 || strlen($obs)>1020 ||
             !in_array($porte,['Pequeno','Médio','Grande'],true) ||
             !in_array($sexo,['F','M'],true) || !in_array($especie,['0','1'],true) ||
-            !in_array($status,['Disponivel','Adotada','indisponivel'],true)) {
+            !in_array($status,['Disponivel','Adotada','Adotado','indisponivel'],true)) {
             $_SESSION['flash_msg']=['tipo'=>'error','texto'=>'Confira os dados informados.'];
         } else {
             $anterior = $this->model->buscarPorId($id);
@@ -44,9 +46,19 @@ class PainelOngController {
                 (new AvisoDisponibilidade())->notificar($id, $nome);
             }
             $foto = $_FILES['foto_animal'] ?? null;
+            $extras = $_FILES['midias_extras'] ?? null;
+            $temFotoPerfil = $foto && ($foto['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE;
+            $temExtras = FotoAnimal::temArquivosEnviados($extras);
             $falhaFoto = false;
-            if ($ok && $foto && ($foto['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
-                $falhaFoto = !FotoAnimal::salvar((int)$id, $foto);
+            if ($ok && ($temFotoPerfil || $temExtras)) {
+                $resMidia = FotoAnimal::salvarPerfilEMidias(
+                    (int)$id,
+                    $temFotoPerfil ? $foto : null,
+                    $temExtras ? $extras : null
+                );
+                if (($temFotoPerfil && !$resMidia['perfil_ok']) || ($temExtras && empty($resMidia['extras']))) {
+                    $falhaFoto = true;
+                }
             }
             $_SESSION['flash_msg'] = [
                 'tipo' => (!$ok || $falhaFoto) ? 'error' : 'success',

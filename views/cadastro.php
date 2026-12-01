@@ -103,8 +103,8 @@ require_once __DIR__ . '/../assets/header.php';
 
                 <!-- E-MAIL (COMUM A AMBOS) -->
                 <div class="form-group">
-                    <label for="email" id="labelCadEmail"><?= ($tipo === 'ong') ? 'E-mail Oficial da ONG * (máx 30 caracteres)' : 'E-mail Principal *' ?></label>
-                    <input type="email" id="email" name="email" class="form-control" maxlength="<?= ($tipo === 'ong') ? '30' : '100' ?>" placeholder="<?= ($tipo === 'ong') ? 'contato@ongexemplo.org' : 'seuemail@exemplo.com' ?>" value="<?= htmlspecialchars($dadosForm['email'] ?? '') ?>" required>
+                    <label for="email" id="labelCadEmail"><?= ($tipo === 'ong') ? 'E-mail Oficial da ONG *' : 'E-mail Principal *' ?></label>
+                    <input type="email" id="email" name="email" class="form-control" maxlength="100" placeholder="<?= ($tipo === 'ong') ? 'contato@ongexemplo.org' : 'seuemail@exemplo.com' ?>" value="<?= htmlspecialchars($dadosForm['email'] ?? '') ?>" required>
                 </div>
 
                 <!-- TELEFONE E LOCALIZAÇÃO -->
@@ -115,18 +115,30 @@ require_once __DIR__ . '/../assets/header.php';
                     </div>
                     <div class="form-group">
                         <label for="localizacao" id="labelCadLocalizacao"><?= ($tipo === 'ong') ? 'Cidade / UF da Sede *' : 'Cidade / UF' ?></label>
-                        <input type="text" id="localizacao" name="localizacao" class="form-control" maxlength="30" placeholder="Ex: São Paulo / SP" value="<?= htmlspecialchars($dadosForm['localizacao'] ?? '') ?>" <?= ($tipo === 'ong') ? 'required' : '' ?>>
+                        <input type="text" id="localizacao" name="localizacao" class="form-control" maxlength="100" placeholder="Ex: São Paulo / SP" value="<?= htmlspecialchars($dadosForm['localizacao'] ?? '') ?>" <?= ($tipo === 'ong') ? 'required' : '' ?>>
                     </div>
                 </div>
 
+                <div class="geo-permission-bar" id="geoBannerCadastro" hidden>
+                    <div class="geo-permission-text">
+                        <span>📍</span>
+                        <span>Permita acesso à sua localização para preencher automaticamente sua Cidade/UF e coordenadas.</span>
+                    </div>
+                    <div class="geo-permission-actions">
+                        <button type="button" class="btn btn-sm btn-primary" id="btnPermitirGeoCadastro">Permitir</button>
+                        <button type="button" class="btn btn-sm btn-link" id="btnRecusarGeoCadastro">Manual</button>
+                    </div>
+                </div>
+                <small id="statusGeoCadastro" class="geo-status-note" style="margin-top:-6px;margin-bottom:16px;"></small>
+
                 <!-- DISPONIBILIDADE DA ONG (SE FOR ONG) -->
-                <div class="form-group" id="grupoCoordenadas" style="display: none;">
+                <div class="form-group" id="grupoCoordenadas" style="<?= ($tipo !== 'ong') ? 'display: none;' : '' ?>">
                     <label>Coordenadas no Mapa (Latitude e Longitude)</label>
                     <div class="form-row">
-                        <input type="number" step="any" id="latitude" name="latitude" class="form-control" placeholder="Latitude (Ex: -23.5505)">
-                        <input type="number" step="any" id="longitude" name="longitude" class="form-control" placeholder="Longitude (Ex: -46.6333)">
+                        <input type="number" step="any" id="latitude" name="latitude" class="form-control" placeholder="Latitude (Ex: -23.5505)" value="<?= htmlspecialchars($dadosForm['latitude'] ?? '') ?>">
+                        <input type="number" step="any" id="longitude" name="longitude" class="form-control" placeholder="Longitude (Ex: -46.6333)" value="<?= htmlspecialchars($dadosForm['longitude'] ?? '') ?>">
                     </div>
-                    <small>Para o mapa, preencha as coordenadas da sede. Você pode obtê-las no Google Maps clicando com o botão direito sobre o local.</small>
+                    <small>Para o mapa, preencha as coordenadas da sede (preenchidas automaticamente se você permitir a localização).</small>
                 </div>
 
                 <div id="grupoDisponibilidade" class="form-group" style="<?= ($tipo !== 'ong') ? 'display: none;' : '' ?>">
@@ -210,9 +222,9 @@ function alternarTipoCadastro(tipo) {
         preferenciasUsuario.style.display = 'none';
         campoNome.removeAttribute('required');
         campoNomeOng.setAttribute('required', 'required');
-        labelEmail.innerText = 'E-mail Oficial da ONG * (máx 30 caracteres)';
+        labelEmail.innerText = 'E-mail Oficial da ONG *';
         inputEmail.placeholder = 'contato@ongexemplo.org';
-        inputEmail.setAttribute('maxlength', '30');
+        inputEmail.setAttribute('maxlength', '100');
         labelLocalizacao.innerText = 'Cidade / UF da Sede *';
         inputLocalizacao.setAttribute('required', 'required');
         grupoDisp.style.display = 'block';
@@ -245,6 +257,32 @@ function alternarTipoCadastro(tipo) {
         footerLink.href = 'index.php?pagina=login';
     }
 }
+</script>
+<script src="assets/js/geolocalizacao.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const locInput = document.getElementById('localizacao');
+    const latInput = document.getElementById('latitude');
+    const lngInput = document.getElementById('longitude');
+    if (window.MaviGeo && locInput) {
+        MaviGeo.iniciarLocalizacaoAutomatica({
+            bannerEl: document.getElementById('geoBannerCadastro'),
+            statusEl: document.getElementById('statusGeoCadastro'),
+            btnPermitirEl: document.getElementById('btnPermitirGeoCadastro'),
+            btnRecusarEl: document.getElementById('btnRecusarGeoCadastro'),
+            solicitarAoCarregar: !locInput.value.trim(),
+            aoObterCoordenadas: (lat, lng, manual) => {
+                if (latInput && (manual || !latInput.value)) latInput.value = lat.toFixed(6);
+                if (lngInput && (manual || !lngInput.value)) lngInput.value = lng.toFixed(6);
+            },
+            aoObterEndereco: (geo, sobrescrever) => {
+                if ((sobrescrever || !locInput.value.trim()) && geo.cidadeUf) {
+                    locInput.value = geo.cidadeUf.slice(0, 30);
+                }
+            }
+        });
+    }
+});
 </script>
 
 <?php require_once __DIR__ . '/../assets/footer.php'; ?>

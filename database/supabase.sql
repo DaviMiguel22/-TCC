@@ -35,6 +35,7 @@ create table if not exists public.doar_animal (
   observacao varchar(255) not null,
   cachorro boolean not null default true,
   sexo varchar(1) not null,
+  id_ong bigint references public.usuarios_ongs(id_ong),
   foto_url text,
   midias jsonb not null default '[]'::jsonb
 );
@@ -53,7 +54,8 @@ create table if not exists public.adocoes (
   id_usuario bigint not null references public.usuarios_padrao(id_usuario),
   id_animal bigint not null references public.doar_animal(id_animal),
   status boolean not null default false,
-  data_solicitacao date not null default current_date
+  data_solicitacao date not null default current_date,
+  mensagem text
 );
 
 create table if not exists public.doacaoes (
@@ -74,7 +76,7 @@ create index if not exists idx_doacoes_ong on public.doacaoes(id_ong);
 -- Dados iniciais do catálogo
 insert into public.doar_animal (id_animal, nome_animal, porte, idade, status, observacao, cachorro, sexo)
 values
-(1,'Fread','Médio',2,'Adotada','História linda de superação e muito amor.',true,'F'),
+(1,'Fred','Médio',2,'Adotado','História linda de superação e muito amor.',true,'M'),
 (2,'Pablo','Pequeno',2,'Disponivel','Muito brincalhão, se dá bem com crianças.',true,'M'),
 (3,'Nina','Médio',1,'Disponivel','Dócil, vacinada e cheia de carinho para dar.',true,'F'),
 (4,'Roberto','Pequeno',3,'Disponivel','Calmo e silencioso, ideal para apartamento.',true,'M'),

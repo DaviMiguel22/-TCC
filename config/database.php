@@ -21,6 +21,10 @@ class Database {
         return self::$instance;
     }
 
+    public static function isConfigured(): bool {
+        return self::getConnection()->isConfigured();
+    }
+
     private static function env($name) {
         $value = getenv($name);
         if ($value !== false && trim((string)$value) !== '') {
@@ -95,27 +99,45 @@ class SupabaseException extends Exception {}
 class SupabaseClient {
     private $url;
     private $key;
+    private $configured = false;
+    private $configError = '';
 
     public function __construct($url, $key) {
-        $this->url = $url;
-        $this->key = $key;
+        $this->url = trim((string)$url);
+        $this->key = trim((string)$key);
 
         if ($this->url === '' || $this->key === '') {
-            throw new SupabaseException(
-                'Supabase não configurado. Confira TCC/.env e preencha SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY.'
-            );
+            $this->configured = false;
+            $this->configError = 'Supabase não configurado. Confira TCC/.env e preencha SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY.';
+            return;
         }
 
         if (!filter_var($this->url, FILTER_VALIDATE_URL) ||
             !in_array(strtolower((string) parse_url($this->url, PHP_URL_SCHEME)), ['https'], true) ||
             strpos($this->url, '.supabase.co') === false) {
-            throw new SupabaseException(
-                'SUPABASE_URL inválida. Use a URL HTTPS do projeto, por exemplo https://SEU-PROJETO.supabase.co.'
-            );
+            $this->configured = false;
+            $this->configError = 'SUPABASE_URL inválida. Use a URL HTTPS do projeto, por exemplo https://SEU-PROJETO.supabase.co.';
+            return;
         }
+
+        $this->configured = true;
     }
 
-    private function request($method, $table, $query = [], $body = null) {
+    public function isConfigured(): bool {
+        return $this->configured;
+    }
+
+    public function getConfigError(): string {
+        return $this->configError;
+    }
+
+    public function request($method, $table, $query = [], $body = null) {
+        if (!$this->configured) {
+            if ($method === 'GET') {
+                return [];
+            }
+            throw new SupabaseException($this->configError ?: 'Supabase não configurado.');
+        }
         $url = $this->url . '/rest/v1/' . rawurlencode($table);
 
         if (!empty($query)) {

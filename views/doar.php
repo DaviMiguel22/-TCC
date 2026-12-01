@@ -34,6 +34,13 @@ require_once __DIR__ . '/../assets/header.php';
 
             <form action="index.php?pagina=doar" method="POST" enctype="multipart/form-data" id="formDoar">
 
+                <?php if (!empty($flash)): ?>
+                    <div class="alert alert-<?= htmlspecialchars($flash['tipo'] ?? 'info') ?>" role="status">
+                        <span><?= htmlspecialchars($flash['texto'] ?? '') ?></span>
+                        <button type="button" class="btn-link" onclick="this.parentElement.remove()" aria-label="Fechar mensagem">&times;</button>
+                    </div>
+                <?php endif; ?>
+
                 <!-- ETAPA 1: Identidade -->
                 <div class="doar-passo" id="passo-1">
                     <div class="form-group">
@@ -151,18 +158,36 @@ require_once __DIR__ . '/../assets/header.php';
                 <!-- ETAPA 3: Foto e Publicação -->
                 <div class="doar-passo" id="passo-3" hidden>
                     <div class="form-group">
-                        <label>Fotos ou vídeos do animal <small>(opcional — pode escolher vários)</small></label>
-                        <label for="foto_animal" class="foto-upload-area" id="fotoUploadArea">
+                        <label for="foto_perfil">1. Foto de Perfil do Animal <small>(capa principal, opcional)</small></label>
+                        <label for="foto_perfil" class="foto-upload-area" id="fotoUploadArea">
                             <div id="fotoUploadPlaceholder">
-                                <span style="font-size:40px;">📷</span>
-                                <strong>Clique ou arraste fotos ou vídeos aqui</strong>
+                                <span style="font-size:38px;">📷</span>
+                                <strong>Escolha a foto de perfil principal</strong>
+                                <small>JPG, PNG ou WebP — máx. 20 MB</small>
+                            </div>
+                            <img id="foto-preview" alt="Prévia da foto de perfil" style="display:none;width:100%;max-height:260px;object-fit:cover;border-radius:var(--radius-md);">
+                        </label>
+                        <input type="file" id="foto_perfil" name="foto_perfil" class="foto-upload-input"
+                               accept="image/jpeg,image/png,image/webp">
+                        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+                            <small id="perfil-hint">Sem foto de perfil? O sistema usa a imagem padrão e preserva o perfil.</small>
+                            <button type="button" class="btn-link" id="btnLimparPerfil" hidden>Remover</button>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="midias_extras">2. Mais fotos ou vídeos do animal <small>(galeria — opcional, não substitui a foto de perfil)</small></label>
+                        <label for="midias_extras" class="foto-upload-area foto-upload-extras" id="extrasUploadArea">
+                            <div id="extrasUploadPlaceholder">
+                                <span style="font-size:34px;">🎞️</span>
+                                <strong>Adicionar várias fotos ou vídeos à galeria</strong>
                                 <small>JPG, PNG, WebP, MP4 ou WebM — máx. 20 MB por arquivo</small>
                             </div>
-                            <img id="foto-preview" alt="Prévia da foto" style="display:none;width:100%;max-height:280px;object-fit:cover;border-radius:var(--radius-md);">
                         </label>
-                        <input type="file" id="foto_animal" name="midias_animal[]" class="foto-upload-input"
+                        <input type="file" id="midias_extras" name="midias_extras[]" class="foto-upload-input"
                                accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" multiple>
-                        <small id="midias-count-hint">Sem mídia? O sistema usará imagens padrão.</small>
+                        <small id="midias-count-hint">Você pode clicar novamente ou arrastar mais arquivos para acumular fotos e vídeos sem alterar a foto de perfil.</small>
+                        <div id="extrasPreviewGrid" class="extras-preview-grid" hidden></div>
                     </div>
 
                     <!-- Resumo rápido antes de publicar -->
@@ -273,33 +298,43 @@ require_once __DIR__ . '/../assets/header.php';
         charCount.textContent = this.value.length;
     });
 
-    // Preview da foto com área clicável estilizada
-    const fotoInput = document.getElementById('foto_animal');
+    // 1. Preview da foto de perfil principal
+    const fotoInput = document.getElementById('foto_perfil');
     const fotoPreview = document.getElementById('foto-preview');
     const fotoPlaceholder = document.getElementById('fotoUploadPlaceholder');
-    const midiasHint = document.getElementById('midias-count-hint');
+    const perfilHint = document.getElementById('perfil-hint');
+    const btnLimparPerfil = document.getElementById('btnLimparPerfil');
 
-    fotoInput.addEventListener('change', function () {
-        if (fotoPreview.dataset.url) URL.revokeObjectURL(fotoPreview.dataset.url);
-        const files = Array.from(this.files || []);
-        const firstImg = files.find(f => f.type.startsWith('image/'));
-        if (midiasHint) {
-            midiasHint.textContent = files.length > 0
-                ? `${files.length} arquivo(s) selecionado(s).`
-                : 'Sem mídia? O sistema usará imagens padrão.';
+    function atualizarPreviewPerfil() {
+        if (fotoPreview.dataset.url) {
+            URL.revokeObjectURL(fotoPreview.dataset.url);
+            delete fotoPreview.dataset.url;
         }
-        if (firstImg) {
-            fotoPreview.dataset.url = URL.createObjectURL(firstImg);
+        const file = (fotoInput.files && fotoInput.files[0]) || null;
+        if (file && file.type.startsWith('image/')) {
+            fotoPreview.dataset.url = URL.createObjectURL(file);
             fotoPreview.src = fotoPreview.dataset.url;
             fotoPreview.style.display = 'block';
             fotoPlaceholder.style.display = 'none';
+            if (perfilHint) perfilHint.textContent = 'Foto de perfil selecionada: ' + file.name;
+            if (btnLimparPerfil) btnLimparPerfil.hidden = false;
         } else {
             fotoPreview.style.display = 'none';
             fotoPlaceholder.style.display = 'flex';
+            if (perfilHint) perfilHint.textContent = 'Sem foto de perfil? O sistema usa a imagem padrão e preserva o perfil.';
+            if (btnLimparPerfil) btnLimparPerfil.hidden = true;
         }
-    });
+    }
 
-    // Drag-and-drop na área de upload
+    fotoInput.addEventListener('change', atualizarPreviewPerfil);
+    if (btnLimparPerfil) {
+        btnLimparPerfil.addEventListener('click', function () {
+            fotoInput.value = '';
+            atualizarPreviewPerfil();
+        });
+    }
+
+    // Drag-and-drop na área da foto de perfil
     const uploadArea = document.getElementById('fotoUploadArea');
     ['dragover', 'dragenter'].forEach(evt => {
         uploadArea.addEventListener(evt, function (e) { e.preventDefault(); this.classList.add('drag-over'); });
@@ -310,8 +345,98 @@ require_once __DIR__ . '/../assets/header.php';
     uploadArea.addEventListener('drop', function (e) {
         const dt = e.dataTransfer;
         if (dt.files.length) {
-            fotoInput.files = dt.files;
+            const singleDt = new DataTransfer();
+            singleDt.items.add(dt.files[0]);
+            fotoInput.files = singleDt.files;
             fotoInput.dispatchEvent(new Event('change'));
+        }
+    });
+
+    // 2. Galeria múltipla de fotos e vídeos extras (acumula sem substituir a foto de perfil)
+    const extrasInput = document.getElementById('midias_extras');
+    const extrasArea = document.getElementById('extrasUploadArea');
+    const extrasGrid = document.getElementById('extrasPreviewGrid');
+    const midiasHint = document.getElementById('midias-count-hint');
+    const dtExtras = new DataTransfer();
+
+    function renderizarExtras() {
+        extrasGrid.querySelectorAll('img[data-obj-url]').forEach(img => URL.revokeObjectURL(img.dataset.objUrl));
+        extrasGrid.innerHTML = '';
+
+        const arquivos = Array.from(dtExtras.files);
+        extrasGrid.hidden = arquivos.length === 0;
+        if (midiasHint) {
+            midiasHint.textContent = arquivos.length > 0
+                ? `${arquivos.length} arquivo(s) adicionado(s) à galeria (a foto de perfil não será substituída).`
+                : 'Você pode clicar novamente ou arrastar mais arquivos para acumular fotos e vídeos sem alterar a foto de perfil.';
+        }
+
+        arquivos.forEach((file, idx) => {
+            const card = document.createElement('div');
+            card.className = 'extras-preview-item';
+
+            if (file.type.startsWith('image/')) {
+                const url = URL.createObjectURL(file);
+                const img = document.createElement('img');
+                img.src = url;
+                img.dataset.objUrl = url;
+                img.alt = file.name;
+                card.appendChild(img);
+            } else {
+                const badge = document.createElement('div');
+                badge.className = 'extras-video-thumb';
+                badge.innerHTML = '<i class="fa-solid fa-film" aria-hidden="true"></i><span>Vídeo</span>';
+                card.appendChild(badge);
+            }
+
+            const nomeEl = document.createElement('small');
+            nomeEl.textContent = file.name;
+            card.appendChild(nomeEl);
+
+            const rmBtn = document.createElement('button');
+            rmBtn.type = 'button';
+            rmBtn.className = 'extras-remove-btn';
+            rmBtn.setAttribute('aria-label', 'Remover arquivo');
+            rmBtn.textContent = '×';
+            rmBtn.addEventListener('click', () => {
+                const novoDt = new DataTransfer();
+                Array.from(dtExtras.files).forEach((f, i) => {
+                    if (i !== idx) novoDt.items.add(f);
+                });
+                dtExtras.items.clear();
+                Array.from(novoDt.files).forEach(f => dtExtras.items.add(f));
+                extrasInput.files = dtExtras.files;
+                renderizarExtras();
+            });
+            card.appendChild(rmBtn);
+            extrasGrid.appendChild(card);
+        });
+    }
+
+    function adicionarArquivosExtras(lista) {
+        Array.from(lista || []).forEach(file => {
+            const jaExiste = Array.from(dtExtras.files).some(f => f.name === file.name && f.size === file.size);
+            if (!jaExiste) {
+                dtExtras.items.add(file);
+            }
+        });
+        extrasInput.files = dtExtras.files;
+        renderizarExtras();
+    }
+
+    extrasInput.addEventListener('change', function () {
+        adicionarArquivosExtras(this.files);
+    });
+
+    ['dragover', 'dragenter'].forEach(evt => {
+        extrasArea.addEventListener(evt, function (e) { e.preventDefault(); this.classList.add('drag-over'); });
+    });
+    ['dragleave', 'drop'].forEach(evt => {
+        extrasArea.addEventListener(evt, function (e) { e.preventDefault(); this.classList.remove('drag-over'); });
+    });
+    extrasArea.addEventListener('drop', function (e) {
+        if (e.dataTransfer && e.dataTransfer.files.length) {
+            adicionarArquivosExtras(e.dataTransfer.files);
         }
     });
 })();

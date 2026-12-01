@@ -27,6 +27,7 @@
                     <li><a href="index.php?pagina=home#historia">História de Superação</a></li>
                     <li><a href="index.php?pagina=home#saude">Cuidados & Bem-Estar</a></li>
                     <li><a href="index.php?pagina=doar">Cadastrar Pet para Doação</a></li>
+                    <li><a href="index.php?pagina=denunciar">Denunciar Maus-Tratos</a></li>
                     <li><a href="index.php?pagina=home#estatisticas">Nosso Impacto</a></li>
                     <li><a href="index.php?pagina=doacao">Apoiar Financeiramente</a></li>
                 </ul>

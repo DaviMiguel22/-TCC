@@ -114,7 +114,7 @@ require_once __DIR__ . '/../assets/header.php';
                             <label>
                                 Situação
                                 <select name="status" class="form-control">
-                                    <?php foreach (['Disponivel' => 'Disponível', 'Adotada' => 'Adotado(a)', 'indisponivel' => 'Indisponível'] as $value => $label): ?>
+                                    <?php foreach (['Disponivel' => 'Disponível', 'Adotado' => 'Adotado', 'Adotada' => 'Adotada', 'indisponivel' => 'Indisponível'] as $value => $label): ?>
                                         <option value="<?= $value ?>" <?= $animal['status'] === $value ? 'selected' : '' ?>><?= $label ?></option>
                                     <?php endforeach; ?>
                                 </select>
@@ -126,10 +126,17 @@ require_once __DIR__ . '/../assets/header.php';
                             </label>
 
                             <label class="ong-full">
-                                Foto (opcional — substitui a atual)
+                                Foto de perfil (opcional — substitui apenas a capa atual)
                                 <input type="file" name="foto_animal"
                                        accept="image/jpeg,image/png,image/webp" class="ong-photo-input">
                                 <small>JPG, PNG ou WebP, até 5 MB. Sem nova foto, a atual é preservada.</small>
+                            </label>
+
+                            <label class="ong-full">
+                                Adicionar mais fotos ou vídeos à galeria (não substitui a foto de perfil)
+                                <input type="file" name="midias_extras[]" multiple
+                                       accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" class="ong-photo-input">
+                                <small>Selecione uma ou mais fotos/vídeos para enriquecer o carrossel mantendo a foto de perfil.</small>
                             </label>
 
                             <div class="ong-full" style="display:flex;gap:8px;">
@@ -147,6 +154,92 @@ require_once __DIR__ . '/../assets/header.php';
             </article>
         <?php endforeach; ?>
     </div>
+
+    <section class="ong-denuncias-section" id="denuncias-recebidas">
+        <div class="ong-panel-heading" style="margin-top: 52px;">
+            <div>
+                <span class="ong-kicker">PROTEÇÃO ANIMAL • OCORRÊNCIAS</span>
+                <h2>Denúncias de Maus-Tratos &amp; Abandono</h2>
+                <p>Acompanhe os registros enviados com endereço e coordenadas para atendimento da sua ONG.</p>
+            </div>
+            <a class="btn btn-secondary" href="index.php?pagina=denunciar">
+                <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Nova Denúncia
+            </a>
+        </div>
+
+        <?php if (empty($denuncias)): ?>
+            <div class="ongs-empty">
+                <div>🛡️</div>
+                <h3>Nenhuma denúncia registrada no momento</h3>
+                <p>Quando usuários registrarem denúncias com localização, elas aparecerão aqui para acompanhamento.</p>
+            </div>
+        <?php else: ?>
+            <div class="ongs-grid">
+                <?php foreach ($denuncias as $d):
+                    $tipoLabel = Denuncia::rotuloTipo((string)($d['tipo_denuncia'] ?? 'dono_abusivo'));
+                    $situacoesLista = is_string($d['situacoes'] ?? null)
+                        ? (json_decode($d['situacoes'], true) ?: [])
+                        : (array)($d['situacoes'] ?? []);
+                    $hasCoords = is_numeric($d['latitude'] ?? null) && is_numeric($d['longitude'] ?? null);
+                    $mapsQuery = $hasCoords
+                        ? ($d['latitude'] . ',' . $d['longitude'])
+                        : rawurlencode(trim(($d['endereco'] ?? '') . ' ' . ($d['cidade_uf'] ?? '')));
+                    $statusDen = (string)($d['status'] ?? 'pendente');
+                ?>
+                    <article class="ong-card denuncia-ong-card">
+                        <div class="ong-card-top">
+                            <span class="ong-status">
+                                <i></i> <?= htmlspecialchars($tipoLabel) ?>
+                            </span>
+                            <span class="denuncia-urgencia-tag urgencia-<?= htmlspecialchars((string)($d['urgencia'] ?? 'alta')) ?>">
+                                <?= htmlspecialchars(strtoupper((string)($d['urgencia'] ?? 'alta'))) ?>
+                            </span>
+                        </div>
+
+                        <h3>
+                            <?= (int)($d['quantidade_animais'] ?? 1) ?>x <?= htmlspecialchars((string)($d['especie_animal'] ?? 'Animal')) ?>
+                            <small style="display:inline;font-weight:500;">(<?= htmlspecialchars($statusDen) ?>)</small>
+                        </h3>
+
+                        <p class="ong-address"><span>📍</span><?= htmlspecialchars((string)($d['endereco'] ?? '')) ?> — <?= htmlspecialchars((string)($d['cidade_uf'] ?? '')) ?></p>
+                        <?php if (!empty($d['ponto_referencia'])): ?>
+                            <p class="ong-phone"><span>🧭</span>Ref.: <?= htmlspecialchars((string)$d['ponto_referencia']) ?></p>
+                        <?php endif; ?>
+
+                        <?php if (!empty($situacoesLista)): ?>
+                            <div class="pet-card-meta" style="margin-top:8px;">
+                                <?php foreach ($situacoesLista as $sit): ?>
+                                    <span><?= htmlspecialchars((string)$sit) ?></span>
+                                <?php endforeach; ?>
+                            </div>
+                        <?php endif; ?>
+
+                        <p class="pet-card-desc" style="margin-top:8px;"><?= nl2br(htmlspecialchars((string)($d['descricao'] ?? ''))) ?></p>
+                        <small>
+                            <?= !empty($d['anonima']) ? '🕵️ Denúncia anônima' : '📞 Contato: ' . htmlspecialchars((string)(($d['contato_denunciante'] ?? '') !== '' ? $d['contato_denunciante'] : 'Não informado')) ?>
+                        </small>
+
+                        <div class="ong-card-actions" style="flex-wrap:wrap;">
+                            <a class="btn-route" target="_blank" rel="noopener"
+                               href="https://www.google.com/maps/search/?api=1&query=<?= htmlspecialchars($mapsQuery) ?>">
+                                Ver Local no Mapa ↗
+                            </a>
+                            <form method="POST" action="index.php?pagina=denunciar&acao=atualizar_status" style="display:flex;gap:6px;flex:1;">
+                                <input type="hidden" name="csrf_ong" value="<?= htmlspecialchars($_SESSION['csrf_ong']) ?>">
+                                <input type="hidden" name="id_denuncia" value="<?= (int)($d['id_denuncia'] ?? 0) ?>">
+                                <select name="status" class="form-control" style="min-height:36px;padding:4px 8px;font-size:12px;">
+                                    <option value="pendente" <?= $statusDen === 'pendente' ? 'selected' : '' ?>>Pendente</option>
+                                    <option value="em_analise" <?= $statusDen === 'em_analise' ? 'selected' : '' ?>>Em análise</option>
+                                    <option value="resolvida" <?= $statusDen === 'resolvida' ? 'selected' : '' ?>>Resolvida</option>
+                                </select>
+                                <button type="submit" class="btn-map" style="flex:0 0 auto;">Atualizar</button>
+                            </form>
+                        </div>
+                    </article>
+                <?php endforeach; ?>
+            </div>
+        <?php endif; ?>
+    </section>
 </main>
 
 <script>

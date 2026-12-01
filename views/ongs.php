@@ -34,9 +34,14 @@ $totalOngs = count($ongs ?? []);
                     <p>Instituições comprometidas com a causa animal e integradas à nossa plataforma.</p>
                 </div>
             </div>
-            <div class="ongs-search-wrap">
-                <span>🔍</span>
-                <input id="busca-ong" type="search" placeholder="Pesquisar por nome ou cidade..." autocomplete="off" aria-label="Pesquisar ONGs">
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                <div class="ongs-search-wrap">
+                    <span>🔍</span>
+                    <input id="busca-ong" type="search" placeholder="Pesquisar por nome ou cidade..." autocomplete="off" aria-label="Pesquisar ONGs">
+                </div>
+                <a href="index.php?pagina=denunciar" class="btn btn-sm btn-outline-danger">
+                    <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Denunciar Maus-Tratos
+                </a>
             </div>
         </div>
 
@@ -51,6 +56,17 @@ $totalOngs = count($ongs ?? []);
                     <i class="fa-solid fa-crosshairs" aria-hidden="true"></i> Usar Minha Localização
                 </button>
             </div>
+            <div class="geo-permission-bar" id="geoBannerOngs" hidden>
+                <div class="geo-permission-text">
+                    <span>📍</span>
+                    <span>Deseja permitir sua localização para centralizar o mapa nas ONGs próximas a você?</span>
+                </div>
+                <div class="geo-permission-actions">
+                    <button type="button" class="btn btn-sm btn-primary" id="btnPermitirGeoOngs">Permitir</button>
+                    <button type="button" class="btn btn-sm btn-link" id="btnRecusarGeoOngs">Agora não</button>
+                </div>
+            </div>
+            <small id="statusGeoOngs" class="geo-status-note" style="margin-bottom:10px;"></small>
             <div id="mapa-ongs" class="mapa-ongs" aria-label="Mapa com as ONGs cadastradas"></div>
             <div class="map-legend">
                 <span><i class="legend-dot ong-dot"></i> ONG cadastrada</span>
@@ -79,6 +95,7 @@ $totalOngs = count($ongs ?? []);
 
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="assets/js/geolocalizacao.js"></script>
 <script>
 const ongs = <?= $ongsJson ?: '[]' ?>;
 const mapa = L.map('mapa-ongs', { scrollWheelZoom: true, zoomControl: true }).setView([-23.55052, -46.633308], 7);
@@ -171,25 +188,32 @@ renderOngs();
 
 busca.addEventListener('input', () => renderOngs(busca.value));
 
-document.getElementById('btn-localizacao').addEventListener('click', () => {
-    if (!navigator.geolocation) {
-        alert('Seu navegador não oferece suporte à localização.');
-        return;
-    }
+function marcarLocalizacaoUsuario(lat, lng) {
+    const user = [lat, lng];
+    if (marcadorUsuario) marcadorUsuario.remove();
+    marcadorUsuario = L.circleMarker(user, {
+        radius: 9,
+        color: '#d9651e',
+        weight: 3,
+        fillColor: '#ffffff',
+        fillOpacity: 1
+    }).addTo(mapa).bindPopup('📍 Você está aqui').openPopup();
+    mapa.flyTo(user, 13, { duration: .8 });
+}
 
-    navigator.geolocation.getCurrentPosition(pos => {
-        const user = [pos.coords.latitude, pos.coords.longitude];
-        if (marcadorUsuario) marcadorUsuario.remove();
-        marcadorUsuario = L.circleMarker(user, {
-            radius: 9,
-            color: '#d9651e',
-            weight: 3,
-            fillColor: '#ffffff',
-            fillOpacity: 1
-        }).addTo(mapa).bindPopup('📍 Você está aqui').openPopup();
-        mapa.flyTo(user, 13, { duration: .8 });
-    }, () => alert('Não foi possível acessar sua localização. Verifique as permissões do seu navegador.'));
-});
+if (window.MaviGeo) {
+    const geoCtrl = MaviGeo.iniciarLocalizacaoAutomatica({
+        bannerEl: document.getElementById('geoBannerOngs'),
+        statusEl: document.getElementById('statusGeoOngs'),
+        btnPermitirEl: document.getElementById('btnPermitirGeoOngs'),
+        btnRecusarEl: document.getElementById('btnRecusarGeoOngs'),
+        solicitarAoCarregar: true,
+        aoObterCoordenadas: (lat, lng) => marcarLocalizacaoUsuario(lat, lng)
+    });
+    document.getElementById('btn-localizacao').addEventListener('click', () => {
+        geoCtrl.then(ctrl => ctrl && ctrl.capturar(true));
+    });
+}
 </script>
 
 <?php require_once __DIR__ . '/../assets/footer.php'; ?>
