@@ -7,3 +7,5 @@ Sempre que alterações forem feitas nos arquivos deste projeto no workspace `TC
    - Após confirmar que as alterações passaram na validação, verifique se o repositório Git está configurado com um remoto (`git remote -v`) executando `powershell -ExecutionPolicy Bypass -File .\deploy_sync.ps1 -Message "<resumo curto da alteração>"`.
    - Nunca faça commit ou push do arquivo `.env` nem da pasta `lixeira/` (ambos devem permanecer no `.gitignore`).
    - Caso o remoto Git ainda não esteja conectado pelo usuário, informe brevemente no final da resposta que as alterações locais foram salvas e lembre que basta conectar o repositório GitHub (conforme `DEPLOY_RENDER.md`) para o deploy automático no Render passar a disparar sozinho.
+
+
