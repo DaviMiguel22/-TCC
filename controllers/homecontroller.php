@@ -104,6 +104,15 @@ class HomeController {
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') { http_response_code(405); exit; }
         $animal = $this->animalModel->buscarPorId($idAnimal);
         if (!$animal) { http_response_code(404); exit('Animal não encontrado'); }
+        if (Animal::ehAdotado((string)($animal['status'] ?? ''))) {
+            $_SESSION['flash_msg'] = [
+                'tipo' => 'info',
+                'texto' => "🏠 {$animal['nome']} já foi adotado(a) e não aceita mais solicitações de adoção."
+            ];
+            $origem = $_GET['origem'] ?? 'home';
+            header('Location: index.php?pagina=' . ($origem === 'animais' ? 'animais' : 'home#outros-pets'));
+            exit;
+        }
         $avisoSmsSolicitado = ($_POST['aviso_sms'] ?? '') === '1';
         $avisoEmailSolicitado = ($_POST['aviso_email'] ?? '') === '1';
         $avisoSolicitado = $avisoSmsSolicitado || $avisoEmailSolicitado;

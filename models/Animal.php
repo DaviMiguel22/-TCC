@@ -103,6 +103,24 @@ class Animal {
         return $lista;
     }
 
+    public static function ehAdotado(string $status): bool {
+        return stripos($status, 'adotad') !== false;
+    }
+
+    public static function ehDisponivel(string $status): bool {
+        return stripos($status, 'indispon') === false && stripos($status, 'dispon') !== false;
+    }
+
+    public static function formatarStatus(string $status, string $sexoSigla = 'F'): string {
+        if (self::ehAdotado($status)) {
+            return strtoupper(trim($sexoSigla)) === 'M' ? 'Adotado' : 'Adotada';
+        }
+        if (self::ehDisponivel($status)) {
+            return 'Disponível';
+        }
+        return 'Indisponível';
+    }
+
     public function __construct($db = null) {
         $this->db = $db ?? Database::getConnection();
     }
@@ -151,10 +169,14 @@ class Animal {
         $pets = [];
         foreach ($iniciais as $p) {
             $id = $p[0];
+            $statusBruto = $p[4];
             $pets[] = [
                 'id' => $id,
                 'nome' => $p[1],
-                'status' => $p[4],
+                'status' => $statusBruto,
+                'status_label' => self::formatarStatus($statusBruto, $p[7]),
+                'adotado' => self::ehAdotado($statusBruto),
+                'disponivel' => self::ehDisponivel($statusBruto),
                 'imagem' => self::imagemDoAnimal($id, !empty($p[6])),
                 'midias' => self::midiasDoAnimal($id, !empty($p[6])),
                 'porte' => $p[2],
@@ -188,10 +210,14 @@ class Animal {
                     $id = (int)$d['id_animal'];
                     $sexoChar = strtoupper(trim($d['sexo'] ?? 'F'));
                     $idade = (int)($d['idade'] ?? 1);
+                    $statusBruto = ($d['status'] ?? '') ?: 'Disponivel';
                     $pets[] = [
                         'id' => $id,
                         'nome' => $d['nome_animal'],
-                        'status' => $d['status'] ?: 'Disponivel',
+                        'status' => $statusBruto,
+                        'status_label' => self::formatarStatus($statusBruto, $sexoChar),
+                        'adotado' => self::ehAdotado($statusBruto),
+                        'disponivel' => self::ehDisponivel($statusBruto),
                         'imagem' => self::imagemDoAnimal($id, !empty($d['cachorro']), $d['foto_url'] ?? null),
                         'midias' => self::midiasDoAnimal($id, !empty($d['cachorro']), $d['foto_url'] ?? null, $d['midias'] ?? null),
                         'porte' => $d['porte'],
@@ -331,10 +357,14 @@ class Animal {
             $id = (int)$d['id_animal'];
             $idade = (int)$d['idade'];
             $sexo = strtoupper(trim($d['sexo'] ?? 'F'));
+            $statusBruto = ($d['status'] ?? '') ?: 'Disponivel';
             $out[] = [
                 'id' => $id,
                 'nome' => $d['nome_animal'],
-                'status' => $d['status'] ?: 'Disponivel',
+                'status' => $statusBruto,
+                'status_label' => self::formatarStatus($statusBruto, $sexo),
+                'adotado' => self::ehAdotado($statusBruto),
+                'disponivel' => self::ehDisponivel($statusBruto),
                 'imagem' => self::imagemDoAnimal($id, !empty($d['cachorro']), $d['foto_url'] ?? null),
                 'midias' => self::midiasDoAnimal($id, !empty($d['cachorro']), $d['foto_url'] ?? null, $d['midias'] ?? null),
                 'porte' => $d['porte'],

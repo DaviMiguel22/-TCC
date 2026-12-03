@@ -85,6 +85,11 @@ check(count($mSistemaEExtras) === 2 && strpos($mSistemaEExtras[0]['url'], 'unspl
 $mSemFoto = $refMidias->invoke(null, 3, true, null, null);
 check(count($mSemFoto) === 1, 'Pet sem foto própria exibe exatamente 1 imagem do sistema');
 
+check(Animal::formatarStatus('Adotada', 'M') === 'Adotado', 'formatarStatus corrige Adotada para Adotado em machos');
+check(Animal::formatarStatus('Adotado', 'F') === 'Adotada', 'formatarStatus ajusta Adotado para Adotada em fêmeas');
+check(Animal::formatarStatus('Disponivel', 'M') === 'Disponível', 'formatarStatus formata Disponível com acento');
+check(Animal::formatarStatus('indisponivel', 'F') === 'Indisponível', 'formatarStatus formata Indisponível com acento');
+
 // Fake DB para testar fallback de coluna opcional (id_ong e mensagem)
 class FakeResilientDb {
     public $inserts = [];
@@ -153,7 +158,7 @@ check(strpos($homeRender, '&lt;script&gt;xss()&lt;/script&gt;') !== false, 'home
 check(strpos($homeRender, 'D\u0027\u00c1gua') !== false || strpos($homeRender, 'D\u0027Água') !== false, 'home.php usa JSON_HEX_APOS no onclick do catálogo');
 check(strpos($homeRender, 'Fazer uma Doação') !== false && strpos($homeRender, 'Quero Adotar a Fread') === false, 'home.php possui botão final de Doação sem menção a Fread');
 
-echo "\n=== 4. ROTAS HTTP E CONTROLE DE ACESSO (APACHE LOCALHOST) ===\n";
+echo "\n=== 4. ROTAS HTTP E CONTROLE DE ACESSO ===\n";
 function httpGetNoFollow(string $url): array {
     $ctx = stream_context_create(['http' => ['method' => 'GET', 'follow_location' => 0, 'ignore_errors' => true, 'timeout' => 10]]);
     $body = @file_get_contents($url, false, $ctx);
@@ -165,12 +170,44 @@ function httpGetNoFollow(string $url): array {
 }
 
 $baseUrl = 'http://localhost/TCC';
+$apacheProbe = httpGetNoFollow("{$baseUrl}/health.php");
+$localServerProc = null;
+if ($apacheProbe['status'] !== 200) {
+    $port = 18089;
+    $cmd = '"' . PHP_BINARY . '" -S 127.0.0.1:' . $port . ' -t ' . escapeshellarg($root);
+    $nullDev = DIRECTORY_SEPARATOR === '\\' ? 'NUL' : '/dev/null';
+    $spec = [0 => ['pipe', 'r'], 1 => ['file', $nullDev, 'a'], 2 => ['file', $nullDev, 'a']];
+    $localServerProc = @proc_open($cmd, $spec, $pipes);
+    if (is_resource($localServerProc)) {
+        $baseUrl = "http://127.0.0.1:{$port}";
+        for ($w = 0; $w < 20; $w++) {
+            usleep(150000);
+            $probe = httpGetNoFollow("{$baseUrl}/health.php");
+            if ($probe['status'] === 200) break;
+        }
+        register_shutdown_function(static function () use (&$localServerProc) {
+            if (is_resource($localServerProc)) {
+                @proc_terminate($localServerProc);
+                @proc_close($localServerProc);
+            }
+        });
+    }
+}
 $publicPages = ['home', 'animais', 'ongs', 'doacao', 'denunciar', 'login', 'cadastro'];
 foreach ($publicPages as $pg) {
     $res = httpGetNoFollow("{$baseUrl}/index.php?pagina={$pg}");
     $semErroPhp = !preg_match('/(Fatal error|Parse error|Warning:|Notice:|Uncaught )/i', $res['body']);
     check($res['status'] === 200 && $semErroPhp && strlen($res['body']) > 2000, "Rota pública ?pagina={$pg} retorna HTTP 200 sem erros PHP");
 }
+
+$homeOg = httpGetNoFollow("{$baseUrl}/index.php?pagina=home");
+check(strpos($homeOg['body'], 'property="og:image"') !== false && strpos($homeOg['body'], 'assets/img/logo-mavi.jpg') !== false && strpos($homeOg['body'], 'property="og:title"') !== false, 'Meta tags Open Graph configuradas com a logo da M.A.V.I.');
+
+$animaisRes = httpGetNoFollow("{$baseUrl}/index.php?pagina=animais");
+preg_match('/<article\s+class="reel-slide"\s+data-id="1".*?<\/article>/s', $animaisRes['body'], $fredSlide);
+$slideFred = $fredSlide[0] ?? '';
+check($slideFred !== '' && strpos($slideFred, '>Adotado<') !== false || strpos($slideFred, "Adotado\n") !== false || preg_match('/<span class="pet-card-badge[^>]*>\s*Adotado\s*<\/span>/s', $slideFred) === 1, 'Slide do Fred exibe nomenclatura correta (Adotado)');
+check($slideFred !== '' && strpos($slideFred, 'Solicitar / Avisar-me') === false && strpos($slideFred, 'reel-adopt-action') === false && strpos($slideFred, 'reel-adopted-notice') !== false, 'Animal já adotado não exibe botões Adotar nem Solicitar / Avisar-me');
 
 foreach (['denunciar', 'cadastro', 'ongs'] as $locPg) {
     $res = httpGetNoFollow("{$baseUrl}/index.php?pagina={$locPg}");

@@ -35,7 +35,7 @@ require_once __DIR__ . '/../assets/header.php';
                          alt="Foto de <?= htmlspecialchars($animal['nome']) ?>"
                          loading="lazy">
                     <span class="pet-card-badge <?= htmlspecialchars($animal['status']) ?>">
-                        <?= htmlspecialchars($animal['status']) ?>
+                        <?= htmlspecialchars($animal['status_label'] ?? $animal['status']) ?>
                     </span>
                 </div>
 

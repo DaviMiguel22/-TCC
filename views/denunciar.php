@@ -1,6 +1,7 @@
 <?php
 // views/denunciar.php
 $pageTitle = "M.A.V.I. – Denunciar Maus-Tratos";
+$pageDescription = "Registre denúncias de maus-tratos e animais abandonados na rua com localização exata para atendimento das ONGs parceiras.";
 require_once __DIR__ . '/../assets/header.php';
 
 $tipoAtivo = ($dadosForm['tipo_denuncia'] ?? '') === 'animal_abandonado' ? 'animal_abandonado' : 'dono_abusivo';

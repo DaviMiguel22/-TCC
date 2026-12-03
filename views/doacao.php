@@ -1,6 +1,7 @@
 <?php
 // views/doacao.php
 $pageTitle = "M.A.V.I. – Apoiar e Doar";
+$pageDescription = "Apoie as ONGs parceiras da M.A.V.I. com doações rápidas via PIX, ração, vacinas e cuidados veterinários.";
 require_once __DIR__ . '/../assets/header.php';
 
 $ongsLista = !empty($ongs) ? $ongs : [[

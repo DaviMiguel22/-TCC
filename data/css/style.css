@@ -4344,6 +4344,28 @@ footer {
     box-shadow: 0 6px 18px rgba(217, 101, 30, 0.45);
 }
 
+.reel-adopted-notice {
+    width: 100%;
+    padding: 10px 14px;
+    border-radius: var(--radius-full);
+    background: rgba(255, 255, 255, 0.16);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 700;
+    text-align: center;
+    backdrop-filter: blur(6px);
+}
+
+.modal-adopted-notice {
+    background: var(--color-status-adopted-bg);
+    border: 1px solid var(--color-status-adopted-border);
+    color: var(--color-status-adopted);
+    border-radius: var(--radius-md);
+    padding: 12px 16px;
+    margin-top: 6px;
+}
+
 .reel-heart-burst {
     position: absolute;
     top: 50%;

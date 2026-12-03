@@ -4,8 +4,26 @@ if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
 }
 
 $pageTitle = $pageTitle ?? 'M.A.V.I. – Missão de Amparo e Vida Inocente';
+$pageDescription = $pageDescription ?? 'Plataforma dedicada a resgatar, cuidar e conectar cães e gatos a lares amorosos, apoiar ONGs parceiras e combater maus-tratos.';
+$pageImage = $pageImage ?? 'assets/img/logo-mavi.jpg';
 $bodyClass = $bodyClass ?? 'site-page';
 $paginaAtual = $_GET['pagina'] ?? 'home';
+
+$ogScheme = ((!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+    || strtolower((string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https') ? 'https' : 'http';
+$ogHost = preg_replace('/[^a-zA-Z0-9.\-:]/', '', (string)($_SERVER['HTTP_HOST'] ?? 'localhost'));
+if ($ogHost === '') {
+    $ogHost = 'localhost';
+}
+$ogBasePath = rtrim(str_replace('\\', '/', dirname((string)($_SERVER['SCRIPT_NAME'] ?? '/index.php'))), '/');
+if ($ogBasePath === '.') {
+    $ogBasePath = '';
+}
+$ogOriginUrl = $ogScheme . '://' . $ogHost . $ogBasePath;
+$ogImageUrl = preg_match('~^https?://~i', (string)$pageImage)
+    ? (string)$pageImage
+    : $ogOriginUrl . '/' . ltrim((string)$pageImage, '/');
+$ogCurrentUrl = $ogScheme . '://' . $ogHost . ((string)($_SERVER['REQUEST_URI'] ?? ($ogBasePath . '/index.php')));
 ?>
 <!DOCTYPE html>
 <html lang="pt-BR">
@@ -13,7 +31,29 @@ $paginaAtual = $_GET['pagina'] ?? 'home';
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="application-name" content="M.A.V.I. – Missão de Amparo e Vida Inocente">
+    <meta name="description" content="<?= htmlspecialchars($pageDescription) ?>">
     <meta name="theme-color" content="#d9651e">
+
+    <!-- Open Graph / Compartilhamento de Link -->
+    <meta property="og:type" content="website">
+    <meta property="og:locale" content="pt_BR">
+    <meta property="og:site_name" content="M.A.V.I. – Missão de Amparo e Vida Inocente">
+    <meta property="og:title" content="<?= htmlspecialchars($pageTitle) ?>">
+    <meta property="og:description" content="<?= htmlspecialchars($pageDescription) ?>">
+    <meta property="og:url" content="<?= htmlspecialchars($ogCurrentUrl) ?>">
+    <meta property="og:image" content="<?= htmlspecialchars($ogImageUrl) ?>">
+    <meta property="og:image:secure_url" content="<?= htmlspecialchars($ogImageUrl) ?>">
+    <meta property="og:image:type" content="image/jpeg">
+    <meta property="og:image:width" content="764">
+    <meta property="og:image:height" content="764">
+    <meta property="og:image:alt" content="Logo oficial da M.A.V.I. – Missão de Amparo e Vida Inocente">
+
+    <!-- Twitter / X Card -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="<?= htmlspecialchars($pageTitle) ?>">
+    <meta name="twitter:description" content="<?= htmlspecialchars($pageDescription) ?>">
+    <meta name="twitter:image" content="<?= htmlspecialchars($ogImageUrl) ?>">
+
     <title><?= htmlspecialchars($pageTitle) ?></title>
     <link rel="icon" type="image/jpeg" href="assets/img/logo-mavi.jpg">
 

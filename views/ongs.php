@@ -1,6 +1,7 @@
 <?php
 // views/ongs.php
 $pageTitle = "M.A.V.I. – ONGs Parceiras";
+$pageDescription = "Encontre ONGs e abrigos parceiros da M.A.V.I. perto de você no mapa interativo.";
 require_once __DIR__ . '/../assets/header.php';
 
 $ongsJson = json_encode($ongs ?? [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);

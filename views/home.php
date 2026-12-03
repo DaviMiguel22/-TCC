@@ -2,6 +2,7 @@
 // views/home.php
 // As variáveis $petDestaque, $outrosPets, $estatisticas, $usuarioLogado e $flash são injetadas pelo HomeController.
 $pageTitle = "M.A.V.I. – " . htmlspecialchars($petDestaque['nome']);
+$pageDescription = "Conheça a história do " . $petDestaque['nome'] . " e apoie a M.A.V.I. – Missão de Amparo e Vida Inocente na adoção responsável e cuidado animal.";
 $bodyClass = 'home-page';
 require_once __DIR__ . '/../assets/header.php';
 ?>
@@ -210,7 +211,7 @@ require_once __DIR__ . '/../assets/header.php';
                     <div class="pet-card-image-wrap">
                         <img src="<?= htmlspecialchars($p['imagem']) ?>" alt="<?= htmlspecialchars($p['nome']) ?>">
                         <span class="pet-card-badge <?= htmlspecialchars($p['status']) ?>">
-                            <?= htmlspecialchars($p['status']) ?>
+                            <?= htmlspecialchars($p['status_label'] ?? $p['status']) ?>
                         </span>
                     </div>
                     <div class="pet-card-body">
@@ -336,7 +337,7 @@ require_once __DIR__ . '/../assets/header.php';
                     <div class="recommendation-body">
                         <div class="recommendation-title-row">
                             <h4><?= htmlspecialchars($pet['nome']) ?></h4>
-                            <small><?= htmlspecialchars($pet['status']) ?></small>
+                            <small><?= htmlspecialchars($pet['status_label'] ?? $pet['status']) ?></small>
                         </div>
                         <div class="recommendation-meta">
                             <span>📏 <?= htmlspecialchars($pet['porte']) ?></span>
@@ -443,6 +444,7 @@ require_once __DIR__ . '/../assets/header.php';
             </div>
         </div>
 
+        <div id="mPetAdoptedNotice" class="reel-adopted-notice modal-adopted-notice" hidden></div>
         <button type="button" class="btn btn-primary btn-block btn-lg" id="mPetBtnAdotar" onclick="iniciarAdocaoPetModal()">
             Quero Adotar Este Pet ❤️
         </button>
@@ -491,17 +493,35 @@ require_once __DIR__ . '/../assets/header.php';
         petSelecionadoModal = pet;
         document.getElementById('mPetImg').src = pet.imagem;
         document.getElementById('mPetNome').innerText = pet.nome;
-        document.getElementById('mPetStatus').innerText = pet.status;
+        document.getElementById('mPetStatus').innerText = pet.status_label || pet.status;
         document.getElementById('mPetStatus').className = 'pet-card-badge ' + pet.status;
         document.getElementById('mPetPorte').innerText = pet.porte;
         document.getElementById('mPetIdade').innerText = pet.idade;
         document.getElementById('mPetSexo').innerText = pet.sexo;
         document.getElementById('mPetObs').innerText = pet.obs;
+
+        const ehAdotado = Boolean(pet.adotado) || /adotad/i.test(pet.status || '');
+        const ehDisponivel = Boolean(pet.disponivel) || (/dispon/i.test(pet.status || '') && !/indispon/i.test(pet.status || ''));
+        const btnAdotar = document.getElementById('mPetBtnAdotar');
+        const noticeAdotado = document.getElementById('mPetAdoptedNotice');
+        const termoAdotado = (pet.sexo_sigla === 'M') ? 'adotado' : 'adotada';
+        if (btnAdotar && noticeAdotado) {
+            if (ehAdotado) {
+                btnAdotar.hidden = true;
+                noticeAdotado.hidden = false;
+                noticeAdotado.textContent = `🏠 ${pet.nome} já foi ${termoAdotado} e encontrou um novo lar!`;
+            } else {
+                btnAdotar.hidden = false;
+                noticeAdotado.hidden = true;
+                btnAdotar.textContent = ehDisponivel ? 'Quero Adotar Este Pet ❤️' : 'Solicitar / Avisar-me 🔔';
+            }
+        }
         document.getElementById('modalPetDetalhes').style.display = 'flex';
     }
 
     function iniciarAdocaoPetModal() {
         if (petSelecionadoModal) {
+            if (Boolean(petSelecionadoModal.adotado) || /adotad/i.test(petSelecionadoModal.status || '')) return;
             fecharModal('modalPetDetalhes');
             abrirModalAdocao(petSelecionadoModal.id, petSelecionadoModal.nome, petSelecionadoModal.id_ong || null);
         }

@@ -1,6 +1,7 @@
 <?php
 // views/animais.php
 $pageTitle = "M.A.V.I. – Quero Adotar";
+$pageDescription = "Conheça cães e gatos disponíveis para adoção responsável na plataforma M.A.V.I. e encontre seu novo melhor amigo.";
 $bodyClass = 'animais-tiktok-body';
 require_once __DIR__ . '/../assets/header.php';
 $totalPets = is_array($pets ?? null) ? count($pets) : 0;
@@ -84,7 +85,10 @@ $totalPets = is_array($pets ?? null) ? count($pets) : 0;
                     <div class="reels-phone-frame">
                         <div class="reels-viewport" id="reelsViewport" tabindex="0">
                             <?php foreach ($pets as $idx => $p):
-                                $ehDisponivel = stripos($p['status'] ?? '', 'dispon') !== false;
+                                $ehDisponivel = !empty($p['disponivel']) || (stripos($p['status'] ?? '', 'indispon') === false && stripos($p['status'] ?? '', 'dispon') !== false);
+                                $ehAdotado = !empty($p['adotado']) || stripos($p['status'] ?? '', 'adotad') !== false;
+                                $statusLabel = $p['status_label'] ?? $p['status'];
+                                $termoAdotado = (($p['sexo_sigla'] ?? '') === 'M') ? 'adotado' : 'adotada';
                                 $especieSlug = !empty($p['cachorro']) ? 'cachorro' : 'gato';
                                 $midias = !empty($p['midias']) && is_array($p['midias'])
                                     ? $p['midias']
@@ -157,7 +161,7 @@ $totalPets = is_array($pets ?? null) ? count($pets) : 0;
                                     <!-- TOPO DO PERFIL -->
                                     <div class="reel-top-bar">
                                         <span class="pet-card-badge <?= htmlspecialchars($p['status']) ?>">
-                                            <?= htmlspecialchars($p['status']) ?>
+                                            <?= htmlspecialchars($statusLabel) ?>
                                         </span>
                                         <div class="reel-top-pills">
                                             <?php if ($totalMidias > 1): ?>
@@ -186,9 +190,19 @@ $totalPets = is_array($pets ?? null) ? count($pets) : 0;
                                         <p class="reel-pet-desc"><?= htmlspecialchars($p['obs']) ?></p>
 
                                         <div class="reel-cta-row">
-                                            <button type="button" class="btn btn-primary reel-main-cta" onclick='iniciarAdocaoDireta(<?= $petJson ?>)'>
-                                                <?= $ehDisponivel ? 'Quero Adotar ' . htmlspecialchars($p['nome']) . ' ❤️' : 'Solicitar / Avisar-me 🔔' ?>
-                                            </button>
+                                            <?php if ($ehAdotado): ?>
+                                                <div class="reel-adopted-notice">
+                                                    🏠 Já foi <?= $termoAdotado ?> com amor ❤️
+                                                </div>
+                                            <?php elseif ($ehDisponivel): ?>
+                                                <button type="button" class="btn btn-primary reel-main-cta" onclick='iniciarAdocaoDireta(<?= $petJson ?>)'>
+                                                    Quero Adotar <?= htmlspecialchars($p['nome']) ?> ❤️
+                                                </button>
+                                            <?php else: ?>
+                                                <button type="button" class="btn btn-primary reel-main-cta" onclick='iniciarAdocaoDireta(<?= $petJson ?>)'>
+                                                    Solicitar / Avisar-me 🔔
+                                                </button>
+                                            <?php endif; ?>
                                         </div>
                                     </div>
 
@@ -199,10 +213,12 @@ $totalPets = is_array($pets ?? null) ? count($pets) : 0;
                                             <small class="reel-like-label">Curtir</small>
                                         </button>
 
-                                        <button type="button" class="reel-action-btn reel-adopt-action" onclick='iniciarAdocaoDireta(<?= $petJson ?>)' aria-label="Adotar <?= htmlspecialchars($p['nome']) ?>">
-                                            <span class="reel-action-circle reel-action-primary"><i class="fa-solid fa-paw"></i></span>
-                                            <small>Adotar</small>
+                                        <?php if (!$ehAdotado): ?>
+                                        <button type="button" class="reel-action-btn reel-adopt-action" onclick='iniciarAdocaoDireta(<?= $petJson ?>)' aria-label="<?= $ehDisponivel ? 'Adotar' : 'Avisar-me sobre' ?> <?= htmlspecialchars($p['nome']) ?>">
+                                            <span class="reel-action-circle reel-action-primary"><i class="fa-solid <?= $ehDisponivel ? 'fa-paw' : 'fa-bell' ?>"></i></span>
+                                            <small><?= $ehDisponivel ? 'Adotar' : 'Avisar' ?></small>
                                         </button>
+                                        <?php endif; ?>
 
                                         <button type="button" class="reel-action-btn" onclick='abrirModalPet(<?= $petJson ?>)' aria-label="Ver detalhes de <?= htmlspecialchars($p['nome']) ?>">
                                             <span class="reel-action-circle"><i class="fa-solid fa-circle-info"></i></span>
@@ -242,7 +258,9 @@ $totalPets = is_array($pets ?? null) ? count($pets) : 0;
             <!-- MODO 2: GRADE CLÁSSICA -->
             <div class="pet-grid tiktok-grade-grid" id="modoGradeSection" hidden>
                 <?php foreach ($pets as $p):
-                    $ehDisponivel = stripos($p['status'] ?? '', 'dispon') !== false;
+                    $ehDisponivel = !empty($p['disponivel']) || (stripos($p['status'] ?? '', 'indispon') === false && stripos($p['status'] ?? '', 'dispon') !== false);
+                    $ehAdotado = !empty($p['adotado']) || stripos($p['status'] ?? '', 'adotad') !== false;
+                    $statusLabel = $p['status_label'] ?? $p['status'];
                     $especieSlug = !empty($p['cachorro']) ? 'cachorro' : 'gato';
                     $midiasCount = !empty($p['midias']) && is_array($p['midias']) ? count($p['midias']) : 1;
                     $petJson = htmlspecialchars(json_encode($p, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT), ENT_QUOTES, 'UTF-8');
@@ -255,7 +273,7 @@ $totalPets = is_array($pets ?? null) ? count($pets) : 0;
                         <div class="pet-card-image-wrap">
                             <img src="<?= htmlspecialchars($p['imagem']) ?>" alt="<?= htmlspecialchars($p['nome']) ?>" loading="lazy">
                             <span class="pet-card-badge <?= htmlspecialchars($p['status']) ?>">
-                                <?= htmlspecialchars($p['status']) ?>
+                                <?= htmlspecialchars($statusLabel) ?>
                             </span>
                             <?php if ($midiasCount > 1): ?>
                                 <span class="pet-card-media-count">📷 <?= $midiasCount ?></span>
@@ -271,7 +289,7 @@ $totalPets = is_array($pets ?? null) ? count($pets) : 0;
                             <p class="pet-card-desc"><?= htmlspecialchars($p['obs']) ?></p>
                             <div class="pet-card-actions">
                                 <button type="button" class="btn btn-sm btn-primary btn-block" onclick='abrirModalPet(<?= $petJson ?>)'>
-                                    Conhecer <?= htmlspecialchars($p['nome']) ?> ❤️
+                                    <?= $ehAdotado ? 'Ver Perfil de ' . htmlspecialchars($p['nome']) . ' 🏠' : 'Conhecer ' . htmlspecialchars($p['nome']) . ' ❤️' ?>
                                 </button>
                             </div>
                         </div>
@@ -327,6 +345,7 @@ $totalPets = is_array($pets ?? null) ? count($pets) : 0;
             </div>
         </div>
 
+        <div id="mPetAdoptedNotice" class="reel-adopted-notice modal-adopted-notice" hidden></div>
         <button type="button" class="btn btn-primary btn-block btn-lg" id="mPetBtnAdotar" onclick="iniciarAdocao()">
             Quero Adotar Este Pet ❤️
         </button>
@@ -490,23 +509,43 @@ $totalPets = is_array($pets ?? null) ? count($pets) : 0;
         }
 
         document.getElementById('mPetNome').innerText = pet.nome;
-        document.getElementById('mPetStatus').innerText = pet.status;
+        document.getElementById('mPetStatus').innerText = pet.status_label || pet.status;
         document.getElementById('mPetStatus').className = 'pet-card-badge ' + pet.status;
         document.getElementById('mPetEspecie').innerText = pet.especie || 'Pet';
         document.getElementById('mPetPorte').innerText = pet.porte;
         document.getElementById('mPetIdade').innerText = pet.idade;
         document.getElementById('mPetSexo').innerText = pet.sexo;
         document.getElementById('mPetObs').innerText = pet.obs;
+
+        const ehAdotado = Boolean(pet.adotado) || /adotad/i.test(pet.status || '');
+        const ehDisponivel = Boolean(pet.disponivel) || (/dispon/i.test(pet.status || '') && !/indispon/i.test(pet.status || ''));
+        const btnAdotar = document.getElementById('mPetBtnAdotar');
+        const noticeAdotado = document.getElementById('mPetAdoptedNotice');
+        const termoAdotado = (pet.sexo_sigla === 'M') ? 'adotado' : 'adotada';
+
+        if (btnAdotar && noticeAdotado) {
+            if (ehAdotado) {
+                btnAdotar.hidden = true;
+                noticeAdotado.hidden = false;
+                noticeAdotado.textContent = `🏠 ${pet.nome} já foi ${termoAdotado} e encontrou um novo lar!`;
+            } else {
+                btnAdotar.hidden = false;
+                noticeAdotado.hidden = true;
+                btnAdotar.textContent = ehDisponivel ? 'Quero Adotar Este Pet ❤️' : 'Solicitar / Avisar-me 🔔';
+            }
+        }
         document.getElementById('modalPetDetalhes').style.display = 'flex';
     }
 
     function iniciarAdocaoDireta(pet) {
+        if (!pet || Boolean(pet.adotado) || /adotad/i.test(pet.status || '')) return;
         petAtual = pet;
         iniciarAdocao();
     }
 
     function iniciarAdocao() {
         if (!petAtual) return;
+        if (Boolean(petAtual.adotado) || /adotad/i.test(petAtual.status || '')) return;
         fecharModal('modalPetDetalhes');
         const campoId = document.getElementById('campoIdAnimal');
         if (campoId) {

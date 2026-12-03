@@ -39,6 +39,9 @@ class PainelOngController {
             !in_array($status,['Disponivel','Adotada','Adotado','indisponivel'],true)) {
             $_SESSION['flash_msg']=['tipo'=>'error','texto'=>'Confira os dados informados.'];
         } else {
+            if (stripos($status, 'adotad') !== false) {
+                $status = ($sexo === 'M') ? 'Adotado' : 'Adotada';
+            }
             $anterior = $this->model->buscarPorId($id);
             $ok=$this->model->atualizarAnimal($id,$nome,$porte,$idade,$sexo,(int)$especie,$status,$obs);
             if ($ok && $status === 'Disponivel' && strcasecmp((string)($anterior['status'] ?? ''), 'Disponivel') !== 0) {

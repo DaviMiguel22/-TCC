@@ -4,7 +4,7 @@ param(
     [switch]$ForceHook
 )
 
-$ErrorActionPreference = "Stop"
+$ErrorActionPreference = "Continue"
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 Set-Location $root
 
@@ -16,7 +16,8 @@ $phpFiles = Get-ChildItem -Path $root -Recurse -Include *.php | Where-Object { $
 foreach ($f in $phpFiles) {
     & $phpExe -l $f.FullName | Out-Null
     if ($LASTEXITCODE -ne 0) {
-        throw "Erro de sintaxe PHP em $($f.FullName). Deploy cancelado."
+        Write-Error "Erro de sintaxe PHP em $($f.FullName). Deploy cancelado."
+        exit 1
     }
 }
 Write-Host "[OK] Lint PHP validado em $($phpFiles.Count) arquivos." -ForegroundColor Green
@@ -24,7 +25,8 @@ Write-Host "[OK] Lint PHP validado em $($phpFiles.Count) arquivos." -ForegroundC
 if (-not $SkipTests -and (Test-Path "$root\tests\test_groq_integration.php")) {
     & $phpExe "$root\tests\test_groq_integration.php"
     if ($LASTEXITCODE -ne 0) {
-        throw "Falha em tests/test_groq_integration.php. Deploy cancelado."
+        Write-Error "Falha em tests/test_groq_integration.php. Deploy cancelado."
+        exit 1
     }
 }
 
@@ -41,17 +43,32 @@ if (-not $remotes) {
 }
 
 # Garante que .env e lixeira nunca sejam enviados
-git rm --cached .env 2>$null | Out-Null
+$envTracked = git ls-files .env 2>$null
+if ($envTracked) {
+    git rm --cached .env 2>$null | Out-Null
+}
 git add -A
+if ($LASTEXITCODE -ne 0) {
+    Write-Error "Falha no git add. Deploy cancelado."
+    exit 1
+}
 
 $status = git status --porcelain
 if ([string]::IsNullOrWhiteSpace($status)) {
     Write-Host "[INFO] Nenhuma alteração pendente para commit." -ForegroundColor Gray
 } else {
     git commit -m $Message
+    if ($LASTEXITCODE -ne 0) {
+        Write-Error "Falha no git commit. Deploy cancelado."
+        exit 1
+    }
     $branch = (git rev-parse --abbrev-ref HEAD).Trim()
     if ([string]::IsNullOrWhiteSpace($branch)) { $branch = "main" }
     git push origin $branch
+    if ($LASTEXITCODE -ne 0) {
+        Write-Error "Falha no git push para origin/$branch."
+        exit 1
+    }
     Write-Host "[OK] Alterações enviadas para origin/$branch. O Render iniciará o novo deploy Docker automaticamente." -ForegroundColor Green
 }
 
