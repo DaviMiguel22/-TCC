@@ -77,7 +77,7 @@ git push -u origin main
    - `GROQ_MODEL` = `llama-3.3-70b-versatile`
    - `RESEND_API_KEY` ou (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`) *(opcional — envio real de e-mails)*
    - `MAIL_FROM` e `MAIL_ONG_RESPONSAVEL` *(opcional)*
-   - `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER` *(opcional — SMS)*
+   - `SMSDEV_API_KEY` *(opcional — SMS via SMSDev, recomendado no Brasil)* ou `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER`
 6. Clique em **Create Web Service**.
 
 ---

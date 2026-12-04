@@ -74,7 +74,10 @@ class MailService {
                 return true;
             }
             error_log('Resend e-mail falhou: HTTP ' . $code . ' ' . (is_string($res) ? $res : ''));
-            return false;
+            $smtpHostAlt = self::env('SMTP_HOST');
+            if ($smtpHostAlt === '' || strtolower($smtpHostAlt) === 'smtp.resend.com') {
+                return false;
+            }
         }
 
         $smtpHost = self::env('SMTP_HOST');

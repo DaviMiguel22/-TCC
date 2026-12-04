@@ -142,6 +142,30 @@ check($aviso->inscrever(1, 1, '', '', false, false) === false, 'AvisoDisponibili
 check($aviso->inscrever(1, 1, '1234', '', true, false) === false, 'AvisoDisponibilidade rejeita telefone inválido');
 check($aviso->inscrever(1, 1, '', 'invalido@', false, true) === false, 'AvisoDisponibilidade rejeita e-mail inválido');
 
+$prevSmsDev = getenv('SMSDEV_API_KEY');
+putenv('SMSDEV_API_KEY=chave-teste-smsdev');
+$chamadaSms = null;
+$avisoSmsOk = new AvisoDisponibilidade(null, static function ($url, $fields, $headers, $userPwd) use (&$chamadaSms) {
+    $chamadaSms = ['url' => $url, 'fields' => $fields];
+    return ['ok' => true, 'code' => 200, 'body' => '[{"situacao":"OK","codigo":"1","id":"99","descricao":"MENSAGEM NA FILA"}]'];
+});
+$refEnviarSms = new ReflectionMethod(AvisoDisponibilidade::class, 'enviarSms');
+$refEnviarSms->setAccessible(true);
+$resSmsOk = $refEnviarSms->invoke($avisoSmsOk, '+5514998810121', 'Teste SMSDev');
+check(
+    $resSmsOk === true &&
+    ($chamadaSms['url'] ?? '') === 'https://api.smsdev.com.br/v1/send' &&
+    ($chamadaSms['fields']['key'] ?? '') === 'chave-teste-smsdev' &&
+    (int)($chamadaSms['fields']['type'] ?? 0) === 9 &&
+    ($chamadaSms['fields']['number'] ?? '') === '5514998810121',
+    'AvisoDisponibilidade envia SMS via API SMSDev quando SMSDEV_API_KEY configurada'
+);
+$avisoSmsErro = new AvisoDisponibilidade(null, static function () {
+    return ['ok' => true, 'code' => 200, 'body' => '[{"situacao":"ERRO","codigo":"2","descricao":"CHAVE INVALIDA"}]'];
+});
+check($refEnviarSms->invoke($avisoSmsErro, '+5514998810121', 'Teste') === false, 'AvisoDisponibilidade trata situacao=ERRO da SMSDev corretamente');
+putenv($prevSmsDev === false ? 'SMSDEV_API_KEY' : ('SMSDEV_API_KEY=' . $prevSmsDev));
+
 $opcoesDen = Denuncia::opcoesPorTipo();
 check(count($opcoesDen['dono_abusivo']) >= 5 && count($opcoesDen['animal_abandonado']) >= 5, 'Denuncia possui múltiplas opções para dono abusivo e animal abandonado');
 check(Denuncia::rotuloTipo('animal_abandonado') === 'Animal Abandonado na Rua', 'Denuncia::rotuloTipo retorna rótulo correto');

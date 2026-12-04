@@ -4,9 +4,11 @@ require_once __DIR__ . '/../services/MailService.php';
 
 class AvisoDisponibilidade {
     private $db;
+    private $httpPost;
 
-    public function __construct() {
-        $this->db = Database::getConnection();
+    public function __construct($db = null, ?callable $httpPost = null) {
+        $this->db = $db ?? Database::getConnection();
+        $this->httpPost = $httpPost;
     }
 
     /**
@@ -139,40 +141,149 @@ class AvisoDisponibilidade {
         return substr((string)$nome, 0, 90);
     }
 
+    private static function smsDevKey(): string {
+        $key = MailService::env('SMSDEV_API_KEY');
+        if ($key !== '') {
+            return $key;
+        }
+        return MailService::env('SMSDEV_KEY');
+    }
+
     private function configurado() {
+        if (self::smsDevKey() !== '') {
+            return true;
+        }
         return MailService::env('TWILIO_ACCOUNT_SID') !== ''
             && MailService::env('TWILIO_AUTH_TOKEN') !== ''
             && MailService::env('TWILIO_FROM_NUMBER') !== '';
     }
 
     private function enviarSms($telefone, $mensagem) {
+        $smsDevKey = self::smsDevKey();
+        if ($smsDevKey !== '') {
+            return $this->enviarSmsDev($smsDevKey, (string)$telefone, (string)$mensagem);
+        }
+        return $this->enviarSmsTwilio((string)$telefone, (string)$mensagem);
+    }
+
+    private function enviarSmsDev(string $apiKey, string $telefone, string $mensagem): bool {
+        $numero = preg_replace('/\D+/', '', $telefone);
+        if ($numero === '') {
+            return false;
+        }
+
+        $res = $this->executarHttpPost(
+            'https://api.smsdev.com.br/v1/send',
+            [
+                'key' => $apiKey,
+                'type' => 9,
+                'number' => $numero,
+                'msg' => $mensagem,
+            ],
+            ['Content-Type: application/x-www-form-urlencoded']
+        );
+
+        if (!$res['ok'] || $res['code'] < 200 || $res['code'] >= 300) {
+            error_log('SMSDev SMS falhou: HTTP ' . (int)$res['code']);
+            return false;
+        }
+
+        $decoded = json_decode((string)$res['body'], true);
+        $item = (is_array($decoded) && isset($decoded[0]) && is_array($decoded[0])) ? $decoded[0] : $decoded;
+        if (is_array($item) && strtoupper((string)($item['situacao'] ?? '')) === 'OK') {
+            return true;
+        }
+
+        $detalhe = is_array($item) ? (string)($item['descricao'] ?? $res['body']) : (string)$res['body'];
+        error_log('SMSDev SMS recusado: ' . $detalhe);
+        return false;
+    }
+
+    private function enviarSmsTwilio(string $telefone, string $mensagem): bool {
         $sid = MailService::env('TWILIO_ACCOUNT_SID');
         $token = MailService::env('TWILIO_AUTH_TOKEN');
         $origem = MailService::env('TWILIO_FROM_NUMBER');
         if (!$sid || !$token || !$origem) {
-            error_log('SMS pendente: configure Twilio no .env');
+            error_log('SMS pendente: configure SMSDEV_API_KEY ou Twilio no .env');
             return false;
         }
-        if (!function_exists('curl_init')) {
-            error_log('SMS: extensão PHP curl não habilitada.');
-            return false;
-        }
-        $ch = curl_init('https://api.twilio.com/2010-04-01/Accounts/' . rawurlencode($sid) . '/Messages.json');
-        curl_setopt_array($ch, [
-            CURLOPT_POST => true,
-            CURLOPT_POSTFIELDS => http_build_query(['To' => $telefone, 'From' => $origem, 'Body' => $mensagem]),
-            CURLOPT_USERPWD => $sid . ':' . $token,
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_TIMEOUT => 12
-        ]);
-        $res = curl_exec($ch);
-        $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        curl_close($ch);
-        if ($res === false || $code < 200 || $code >= 300) {
-            error_log('Twilio SMS falhou: HTTP ' . (int)$code);
+
+        $res = $this->executarHttpPost(
+            'https://api.twilio.com/2010-04-01/Accounts/' . rawurlencode($sid) . '/Messages.json',
+            ['To' => $telefone, 'From' => $origem, 'Body' => $mensagem],
+            [],
+            $sid . ':' . $token
+        );
+
+        if (!$res['ok'] || $res['code'] < 200 || $res['code'] >= 300) {
+            error_log('Twilio SMS falhou: HTTP ' . (int)$res['code'] . ' ' . (string)$res['body']);
             return false;
         }
         return true;
+    }
+
+    private function executarHttpPost(string $url, array $fields, array $headers = [], ?string $userPwd = null): array {
+        if ($this->httpPost !== null) {
+            return call_user_func($this->httpPost, $url, $fields, $headers, $userPwd);
+        }
+
+        $body = http_build_query($fields);
+        if (function_exists('curl_init')) {
+            $ch = curl_init($url);
+            $opts = [
+                CURLOPT_POST => true,
+                CURLOPT_POSTFIELDS => $body,
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_TIMEOUT => 12
+            ];
+            if (!empty($headers)) {
+                $opts[CURLOPT_HTTPHEADER] = $headers;
+            }
+            if ($userPwd !== null && $userPwd !== '') {
+                $opts[CURLOPT_USERPWD] = $userPwd;
+            }
+            curl_setopt_array($ch, $opts);
+            $res = curl_exec($ch);
+            $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            curl_close($ch);
+            return ['ok' => $res !== false, 'code' => $code, 'body' => (string)$res];
+        }
+
+        if (ini_get('allow_url_fopen')) {
+            if ($userPwd !== null && $userPwd !== '') {
+                $headers[] = 'Authorization: Basic ' . base64_encode($userPwd);
+            }
+            $hasContentType = false;
+            foreach ($headers as $h) {
+                if (stripos($h, 'Content-Type:') === 0) {
+                    $hasContentType = true;
+                    break;
+                }
+            }
+            if (!$hasContentType) {
+                $headers[] = 'Content-Type: application/x-www-form-urlencoded';
+            }
+            $ctx = stream_context_create([
+                'http' => [
+                    'method' => 'POST',
+                    'header' => implode("\r\n", $headers),
+                    'content' => $body,
+                    'timeout' => 12,
+                    'ignore_errors' => true
+                ]
+            ]);
+            $res = @file_get_contents($url, false, $ctx);
+            $code = 0;
+            foreach (($http_response_header ?? []) as $line) {
+                if (preg_match('~^HTTP/\S+\s+(\d{3})~', $line, $m)) {
+                    $code = (int)$m[1];
+                }
+            }
+            return ['ok' => $res !== false, 'code' => $code, 'body' => (string)$res];
+        }
+
+        error_log('SMS: nem cURL nem allow_url_fopen disponíveis no PHP.');
+        return ['ok' => false, 'code' => 0, 'body' => ''];
     }
 
     private function enviarEmailDisponibilidade(string $para, string $nomePet): bool {
