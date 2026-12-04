@@ -477,6 +477,43 @@ class Animal {
     }
 
     /**
+     * Apaga um perfil de animal e seus registros/mídias vinculados (adocoes, avisos, perfil_animal, doar_animal).
+     */
+    public function apagarAnimal($id): bool {
+        $id = (int)$id;
+        if ($id <= 0) {
+            return false;
+        }
+        try {
+            $rows = $this->db->select('doar_animal', '*', ['id_animal' => 'eq.' . $id], null, 1);
+            if (empty($rows) || !is_array($rows)) {
+                return false;
+            }
+
+            foreach ([
+                ['adocoes', ['id_animal' => 'eq.' . $id]],
+                ['avisos_disponibilidade', ['animal_id' => 'eq.' . $id]],
+                ['perfil_animal', ['id_animal' => 'eq.' . $id]],
+            ] as $item) {
+                try {
+                    $this->db->delete($item[0], $item[1]);
+                } catch (Throwable $e) {
+                    error_log("Aviso ao limpar {$item[0]} do animal {$id}: " . $e->getMessage());
+                }
+            }
+
+            $this->db->delete('doar_animal', ['id_animal' => 'eq.' . $id]);
+
+            require_once __DIR__ . '/FotoAnimal.php';
+            FotoAnimal::removerArquivosDoAnimal($id, $rows[0]['foto_url'] ?? null, $rows[0]['midias'] ?? null);
+            return true;
+        } catch (Throwable $e) {
+            error_log('Erro em apagarAnimal: ' . $e->getMessage());
+            return false;
+        }
+    }
+
+    /**
      * Retorna os dados completos do animal em destaque (Fred).
      */
     public function buscarDestaque() {

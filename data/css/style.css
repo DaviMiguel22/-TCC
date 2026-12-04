@@ -2438,6 +2438,22 @@ blockquote cite {
 }
 
 /* Painel de edição inline dentro do card */
+.ong-card-manage-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.ong-card-manage-actions .ong-toggle-edit {
+    flex: 1 1 130px;
+}
+
+.ong-delete-form {
+    margin: 0;
+    flex: 0 0 auto;
+}
+
 .ong-edit-panel {
     margin-top: 16px;
     padding-top: 16px;

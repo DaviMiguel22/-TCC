@@ -103,6 +103,7 @@ class FakeResilientDb {
     }
     public function select($t, $c = '*', $f = [], $o = null, $l = null) { return []; }
     public function update($t, $d, $f) { return []; }
+    public function delete($t, $f) { return []; }
 }
 $fakeDb = new FakeResilientDb();
 $animalFake = new Animal($fakeDb);
@@ -110,6 +111,27 @@ $idNovo = $animalFake->cadastrarParaDoacao('Rex', 'Médio', 2, 'M', 1, 'Dócil',
 check($idNovo === 999, 'Animal::cadastrarParaDoacao faz fallback seguro se coluna id_ong não existir');
 $okAdocao = $animalFake->solicitarAdocao(1, 999, 'Quero adotar!');
 check($okAdocao === true, 'Animal::solicitarAdocao faz fallback seguro se coluna mensagem não existir');
+
+class FakeDeleteDb {
+    public $deletes = [];
+    public function select($t, $c = '*', $f = [], $o = null, $l = null) {
+        if ($t === 'doar_animal' && (($f['id_animal'] ?? '') === 'eq.55')) {
+            return [['id_animal' => 55, 'foto_url' => null, 'midias' => []]];
+        }
+        return [];
+    }
+    public function delete($t, $f) {
+        $this->deletes[] = [$t, $f];
+        return [];
+    }
+}
+$fakeDelDb = new FakeDeleteDb();
+$animalDel = new Animal($fakeDelDb);
+$tabelasDel = [];
+$okDel55 = $animalDel->apagarAnimal(55);
+foreach ($fakeDelDb->deletes as $d) { $tabelasDel[] = $d[0]; }
+check($okDel55 === true && $tabelasDel === ['adocoes', 'avisos_disponibilidade', 'perfil_animal', 'doar_animal'], 'Animal::apagarAnimal remove dependências e o registro principal em ordem segura');
+check($animalDel->apagarAnimal(9999) === false && $animalDel->apagarAnimal(0) === false, 'Animal::apagarAnimal retorna false para ID inválido ou inexistente');
 
 $ongModel = new Ong();
 $doacaoModel = new Doacao();
@@ -157,6 +179,34 @@ $homeRender = ob_get_clean();
 check(strpos($homeRender, '&lt;script&gt;xss()&lt;/script&gt;') !== false, 'home.php escapa corretamente mensagens flash contra XSS');
 check(strpos($homeRender, 'D\u0027\u00c1gua') !== false || strpos($homeRender, 'D\u0027Água') !== false, 'home.php usa JSON_HEX_APOS no onclick do catálogo');
 check(strpos($homeRender, 'Fazer uma Doação') !== false && strpos($homeRender, 'Quero Adotar a Fread') === false, 'home.php possui botão final de Doação sem menção a Fread');
+
+$animais = [[
+    'id' => 55,
+    'nome' => "Luna \"D'Água\"",
+    'status' => 'Disponivel',
+    'status_label' => 'Disponível',
+    'imagem' => 'assets/img/mel-galeria.jpg',
+    'especie' => 'Cachorro',
+    'porte' => 'Médio',
+    'idade' => '2 anos',
+    'idade_num' => 2,
+    'sexo' => 'Fêmea',
+    'sexo_sigla' => 'F',
+    'cachorro' => 1,
+    'obs' => 'Teste exclusão',
+]];
+$denuncias = [];
+$flash = null;
+ob_start();
+include $root . '/views/painel_ong.php';
+$painelRender = ob_get_clean();
+check(
+    strpos($painelRender, 'action="index.php?pagina=painel_ong&acao=apagar"') !== false &&
+    strpos($painelRender, 'name="id_animal" value="55"') !== false &&
+    strpos($painelRender, 'btn-outline-danger') !== false &&
+    strpos($painelRender, 'Apagar') !== false,
+    'painel_ong.php renderiza opção segura para apagar perfil de animal'
+);
 
 echo "\n=== 4. ROTAS HTTP E CONTROLE DE ACESSO ===\n";
 function httpGetNoFollow(string $url): array {
@@ -216,6 +266,7 @@ foreach (['denunciar', 'cadastro', 'ongs'] as $locPg) {
 
 $rotasProtegidas = [
     'index.php?pagina=painel_ong',
+    'index.php?pagina=painel_ong&acao=apagar',
     'index.php?pagina=doar',
     'index.php?pagina=home&acao=editar_pet',
     'index.php?pagina=denunciar&acao=atualizar_status',

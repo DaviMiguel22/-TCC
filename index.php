@@ -35,7 +35,7 @@ if (in_array($pagina, ['home','animais'], true) && $acao === 'adotar' && (!$loga
     header('Location: index.php?pagina=' . ($logado ? 'animais' : 'login'));
     exit;
 }
-if ($pagina === 'painel_ong' && $acao === 'salvar' && $_SERVER['REQUEST_METHOD'] !== 'POST') {
+if ($pagina === 'painel_ong' && in_array($acao, ['salvar', 'apagar'], true) && $_SERVER['REQUEST_METHOD'] !== 'POST') {
     http_response_code(405); exit('Método não permitido');
 }
 
@@ -72,6 +72,7 @@ switch ($pagina) {
         require_once __DIR__ . '/controllers/painelongcontroller.php';
         $controller = new PainelOngController();
         if ($acao === 'salvar') $controller->salvar();
+        elseif ($acao === 'apagar') $controller->apagar();
         else $controller->index();
         break;
 

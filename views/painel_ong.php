@@ -54,13 +54,36 @@ require_once __DIR__ . '/../assets/header.php';
                         <p class="pet-card-desc"><?= htmlspecialchars($animal['obs']) ?></p>
                     <?php endif; ?>
 
-                    <!-- Botão para abrir formulário de edição -->
-                    <div class="pet-card-actions">
+                    <!-- Botões para editar ou apagar o perfil do animal -->
+                    <?php
+                    $confirmApagarJs = htmlspecialchars(
+                        json_encode(
+                            'Tem certeza que deseja apagar permanentemente o perfil de ' . ($animal['nome'] ?? 'este animal') . '? Esta ação também remove histórico de adoções e avisos vinculados.',
+                            JSON_UNESCAPED_UNICODE | JSON_HEX_APOS | JSON_HEX_QUOT
+                        ),
+                        ENT_QUOTES,
+                        'UTF-8'
+                    );
+                    ?>
+                    <div class="pet-card-actions ong-card-manage-actions">
                         <button type="button"
-                                class="btn btn-sm btn-secondary btn-block ong-toggle-edit"
+                                class="btn btn-sm btn-secondary ong-toggle-edit"
                                 data-target="edit-<?= (int)$animal['id'] ?>">
                             <i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Editar Perfil
                         </button>
+                        <form method="POST"
+                              action="index.php?pagina=painel_ong&acao=apagar"
+                              class="ong-delete-form"
+                              onsubmit="return confirm(<?= $confirmApagarJs ?>);">
+                            <input type="hidden" name="csrf_ong" value="<?= htmlspecialchars($_SESSION['csrf_ong']) ?>">
+                            <input type="hidden" name="id_animal" value="<?= (int)$animal['id'] ?>">
+                            <button type="submit"
+                                    class="btn btn-sm btn-outline-danger"
+                                    title="Apagar perfil de <?= htmlspecialchars($animal['nome']) ?>"
+                                    aria-label="Apagar perfil de <?= htmlspecialchars($animal['nome']) ?>">
+                                <i class="fa-solid fa-trash" aria-hidden="true"></i> Apagar
+                            </button>
+                        </form>
                     </div>
 
                     <!-- Formulário de edição (oculto por padrão) -->

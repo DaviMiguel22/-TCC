@@ -234,6 +234,90 @@ class FotoAnimal {
         }
     }
 
+    /**
+     * Remove fotos/vídeos locais e do Supabase Storage vinculados a um animal excluído.
+     */
+    public static function removerArquivosDoAnimal(int $id, ?string $fotoUrl = null, $midiasRaw = null): void {
+        if ($id <= 0) {
+            return;
+        }
+
+        foreach (['jpg', 'png', 'webp'] as $ext) {
+            $localPath = __DIR__ . '/../assets/img/animais/' . $id . '.' . $ext;
+            if (is_file($localPath)) {
+                @unlink($localPath);
+            }
+        }
+
+        $urls = [];
+        if (is_string($fotoUrl) && trim($fotoUrl) !== '') {
+            $urls[] = trim($fotoUrl);
+        }
+        if (is_string($midiasRaw) && trim($midiasRaw) !== '') {
+            $decoded = json_decode($midiasRaw, true);
+            if (is_array($decoded)) {
+                $midiasRaw = $decoded;
+            }
+        }
+        if (is_array($midiasRaw)) {
+            foreach ($midiasRaw as $item) {
+                $u = is_string($item) ? trim($item) : trim((string)($item['url'] ?? ''));
+                if ($u !== '') {
+                    $urls[] = $u;
+                }
+            }
+        }
+
+        $baseUrl = self::config('SUPABASE_URL');
+        $key = self::config('SUPABASE_SERVICE_ROLE_KEY');
+        if ($baseUrl === '' || $key === '') {
+            return;
+        }
+
+        $prefixo = '/storage/v1/object/public/animais/';
+        $headers = ['apikey: ' . $key];
+        if (strpos($key, 'sb_secret_') !== 0) {
+            $headers[] = 'Authorization: Bearer ' . $key;
+        }
+
+        foreach (array_unique($urls) as $url) {
+            $pos = strpos($url, $prefixo);
+            if ($pos === false) {
+                continue;
+            }
+            $objectPath = strtok(substr($url, $pos + strlen($prefixo)), '?#');
+            if (!$objectPath || strpos($objectPath, 'animais/' . $id . '/') !== 0) {
+                continue;
+            }
+            $endpoint = rtrim($baseUrl, '/') . '/storage/v1/object/animais/' . $objectPath;
+            try {
+                if (function_exists('curl_init')) {
+                    $ch = curl_init($endpoint);
+                    curl_setopt_array($ch, [
+                        CURLOPT_CUSTOMREQUEST => 'DELETE',
+                        CURLOPT_HTTPHEADER => $headers,
+                        CURLOPT_RETURNTRANSFER => true,
+                        CURLOPT_TIMEOUT => 10
+                    ]);
+                    curl_exec($ch);
+                    curl_close($ch);
+                } elseif (ini_get('allow_url_fopen')) {
+                    $ctx = stream_context_create([
+                        'http' => [
+                            'method' => 'DELETE',
+                            'header' => implode("\r\n", $headers),
+                            'timeout' => 10,
+                            'ignore_errors' => true
+                        ]
+                    ]);
+                    @file_get_contents($endpoint, false, $ctx);
+                }
+            } catch (Throwable $e) {
+                error_log('Aviso ao remover mídia do storage: ' . $e->getMessage());
+            }
+        }
+    }
+
     private static function config(string $name): string {
         Database::getConnection();
         $val = getenv($name);

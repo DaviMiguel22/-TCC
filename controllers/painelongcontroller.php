@@ -71,4 +71,24 @@ class PainelOngController {
         }
         header('Location: index.php?pagina=painel_ong'); exit;
     }
+    public function apagar() {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') { http_response_code(405); exit; }
+        if (!hash_equals($_SESSION['csrf_ong'] ?? '', $_POST['csrf_ong'] ?? '')) {
+            http_response_code(403); exit('Sessão expirada. Atualize a página.');
+        }
+        $id = filter_var($_POST['id_animal'] ?? null, FILTER_VALIDATE_INT);
+        $animal = ($id && $id > 0) ? $this->model->buscarPorId($id) : null;
+        if (!$id || !$animal) {
+            $_SESSION['flash_msg'] = ['tipo' => 'error', 'texto' => 'Perfil de animal não encontrado para exclusão.'];
+        } else {
+            $ok = $this->model->apagarAnimal((int)$id);
+            $_SESSION['flash_msg'] = [
+                'tipo' => $ok ? 'success' : 'error',
+                'texto' => $ok
+                    ? "Perfil de {$animal['nome']} apagado com sucesso."
+                    : 'Não foi possível apagar o perfil do animal no banco de dados.'
+            ];
+        }
+        header('Location: index.php?pagina=painel_ong'); exit;
+    }
 }
