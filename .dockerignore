@@ -3,6 +3,7 @@
 .git
 .gitignore
 lixeira/
+banco de dados/
 tests/
 database/
 *.md
