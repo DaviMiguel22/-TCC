@@ -250,9 +250,10 @@ check(
 $cssConteudo = (string)file_get_contents($root . '/data/css/style.css');
 check(
     strpos($cssConteudo, '.denuncia-type-switch') !== false &&
-    strpos($cssConteudo, 'calc(100dvh - 205px)') !== false &&
+    strpos($cssConteudo, 'calc(100dvh - 235px)') !== false &&
+    strpos($cssConteudo, 'grid-template-columns: minmax(0, 1fr)') !== false &&
     strpos($cssConteudo, '.mapa-denuncia') !== false,
-    'style.css contém regras responsivas mobile para Adoção e Denúncia'
+    'style.css contém regras responsivas mobile para Adoção e Denúncia sem estouro lateral'
 );
 
 echo "\n=== 4. ROTAS HTTP E CONTROLE DE ACESSO ===\n";
