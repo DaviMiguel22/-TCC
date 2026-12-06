@@ -31,9 +31,10 @@ class PainelOngController {
         $status = $_POST['status'] ?? '';
         $especie = $_POST['cachorro'] ?? '';
         $idade = filter_var($_POST['idade'] ?? null, FILTER_VALIDATE_INT);
+        $raca = trim((string)($_POST['raca_animal'] ?? ''));
         $obs = trim($_POST['observacao'] ?? '');
         if (!$id || !$this->model->buscarPorId($id) || $nome === '' || strlen($nome)>120 ||
-            $idade === false || $idade < 0 || $idade > 40 || strlen($obs)>1020 ||
+            $idade === false || $idade < 0 || $idade > 40 || strlen($obs)>1020 || strlen($raca)>60 ||
             !in_array($porte,['Pequeno','Médio','Grande'],true) ||
             !in_array($sexo,['F','M'],true) || !in_array($especie,['0','1'],true) ||
             !in_array($status,['Disponivel','Adotada','Adotado','indisponivel'],true)) {
@@ -43,7 +44,7 @@ class PainelOngController {
                 $status = ($sexo === 'M') ? 'Adotado' : 'Adotada';
             }
             $anterior = $this->model->buscarPorId($id);
-            $ok=$this->model->atualizarAnimal($id,$nome,$porte,$idade,$sexo,(int)$especie,$status,$obs);
+            $ok=$this->model->atualizarAnimal($id,$nome,$porte,$idade,$sexo,(int)$especie,$status,$obs,null,$raca);
             if ($ok && $status === 'Disponivel' && strcasecmp((string)($anterior['status'] ?? ''), 'Disponivel') !== 0) {
                 require_once __DIR__ . '/../models/AvisoDisponibilidade.php';
                 (new AvisoDisponibilidade())->notificar($id, $nome);

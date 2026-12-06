@@ -36,6 +36,7 @@ create table if not exists public.doar_animal (
   cachorro boolean not null default true,
   sexo varchar(1) not null,
   id_ong bigint references public.usuarios_ongs(id_ong),
+  raca varchar(60),
   foto_url text,
   midias jsonb not null default '[]'::jsonb
 );

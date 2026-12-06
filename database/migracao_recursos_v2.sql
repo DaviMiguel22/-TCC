@@ -7,6 +7,9 @@
 alter table public.doar_animal
   add column if not exists id_ong bigint references public.usuarios_ongs(id_ong);
 
+alter table public.doar_animal
+  add column if not exists raca varchar(60);
+
 alter table public.adocoes
   add column if not exists mensagem text;
 

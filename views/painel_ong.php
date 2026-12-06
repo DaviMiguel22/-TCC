@@ -45,6 +45,9 @@ require_once __DIR__ . '/../assets/header.php';
 
                     <div class="pet-card-meta">
                         <span><?= htmlspecialchars($animal['especie']) ?></span>
+                        <?php if (!empty($animal['raca'])): ?>
+                            <span><?= htmlspecialchars($animal['raca']) ?></span>
+                        <?php endif; ?>
                         <span><?= htmlspecialchars($animal['porte']) ?></span>
                         <span><?= htmlspecialchars($animal['idade']) ?></span>
                         <span><?= htmlspecialchars($animal['sexo']) ?></span>
@@ -141,6 +144,13 @@ require_once __DIR__ . '/../assets/header.php';
                                         <option value="<?= $value ?>" <?= $animal['status'] === $value ? 'selected' : '' ?>><?= $label ?></option>
                                     <?php endforeach; ?>
                                 </select>
+                            </label>
+
+                            <label class="ong-full">
+                                Raça (opcional — se souber)
+                                <input maxlength="60" name="raca_animal"
+                                       value="<?= htmlspecialchars($animal['raca'] ?? '') ?>"
+                                       placeholder="Ex: SRD (Vira-lata), Labrador, Siamês..." class="form-control">
                             </label>
 
                             <label class="ong-full">

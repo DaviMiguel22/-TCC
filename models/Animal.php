@@ -103,6 +103,58 @@ class Animal {
         return $lista;
     }
 
+    /**
+     * Separa a raça e a observação limpa, aceitando coluna dedicada ou prefixo em observacao.
+     */
+    private static function extrairRacaEObservacao(?string $racaCol, ?string $obsCol): array {
+        $obs = trim((string)$obsCol);
+        $raca = mb_substr(trim((string)$racaCol), 0, 60, 'UTF-8');
+        if ($raca !== '') {
+            return [$raca, $obs];
+        }
+        if ($obs !== '' && preg_match('/^Raça:\s*([^•\n]{1,60})(?:\s*•\s*(.*))?$/us', $obs, $m)) {
+            return [trim($m[1]), trim((string)($m[2] ?? ''))];
+        }
+        return ['', $obs];
+    }
+
+    private static function normalizarRaca(?string $raca): string {
+        $limpa = mb_substr(trim((string)$raca), 0, 60, 'UTF-8');
+        if ($limpa === '' || preg_match('/^(n[aã]o\s+sei|n[aã]o\s+informad[ao]|desconhecid[ao])$/iu', $limpa)) {
+            return '';
+        }
+        return $limpa;
+    }
+
+    private function persistirDoarAnimal(string $op, array $data, ?int $id = null) {
+        $tentativa = $data;
+        for ($i = 0; $i < 4; $i++) {
+            try {
+                if ($op === 'insert') {
+                    return $this->db->insert('doar_animal', $tentativa);
+                }
+                return $this->db->update('doar_animal', $tentativa, ['id_animal' => 'eq.' . (int)$id]);
+            } catch (Exception $e) {
+                if (isset($tentativa['raca'])) {
+                    $racaFb = trim((string)$tentativa['raca']);
+                    unset($tentativa['raca']);
+                    if ($racaFb !== '' && stripos((string)($tentativa['observacao'] ?? ''), 'Raça:') !== 0) {
+                        $obsAtual = trim((string)($tentativa['observacao'] ?? ''));
+                        $composta = $obsAtual !== '' ? ("Raça: {$racaFb} • {$obsAtual}") : ("Raça: {$racaFb}");
+                        $tentativa['observacao'] = mb_substr($composta, 0, 255, 'UTF-8');
+                    }
+                    continue;
+                }
+                if (isset($tentativa['id_ong'])) {
+                    unset($tentativa['id_ong']);
+                    continue;
+                }
+                throw $e;
+            }
+        }
+        return [];
+    }
+
     public static function ehAdotado(string $status): bool {
         return stripos($status, 'adotad') !== false;
     }
@@ -186,6 +238,7 @@ class Animal {
                 'sexo_sigla' => $p[7],
                 'especie' => !empty($p[6]) ? 'Cachorro' : 'Gato',
                 'cachorro' => (int)$p[6],
+                'raca' => '',
                 'obs' => $p[5],
                 'id_ong' => 1,
                 'vacinada' => true,
@@ -211,6 +264,7 @@ class Animal {
                     $sexoChar = strtoupper(trim($d['sexo'] ?? 'F'));
                     $idade = (int)($d['idade'] ?? 1);
                     $statusBruto = ($d['status'] ?? '') ?: 'Disponivel';
+                    [$racaLimpa, $obsLimpa] = self::extrairRacaEObservacao($d['raca'] ?? null, $d['observacao'] ?? '');
                     $pets[] = [
                         'id' => $id,
                         'nome' => $d['nome_animal'],
@@ -227,7 +281,8 @@ class Animal {
                         'sexo_sigla' => $sexoChar,
                         'especie' => !empty($d['cachorro']) ? 'Cachorro' : 'Gato',
                         'cachorro' => (int)($d['cachorro'] ?? 1),
-                        'obs' => $d['observacao'],
+                        'raca' => $racaLimpa,
+                        'obs' => $obsLimpa,
                         'id_ong' => !empty($d['id_ong']) ? (int)$d['id_ong'] : null,
                         'vacinada' => true,
                         'castrada' => true,
@@ -242,7 +297,7 @@ class Animal {
         if ($busca !== '') {
             $termo = mb_strtolower(trim($busca));
             $pets = array_filter($pets, function($p) use ($termo) {
-                return str_contains(mb_strtolower($p['nome'].' '.$p['porte'].' '.$p['sexo'].' '.$p['obs'].' '.$p['status'].' '.$p['especie']), $termo);
+                return str_contains(mb_strtolower($p['nome'].' '.$p['porte'].' '.$p['sexo'].' '.$p['obs'].' '.($p['raca'] ?? '').' '.$p['status'].' '.$p['especie']), $termo);
             });
         }
         return array_values($pets);
@@ -279,6 +334,7 @@ class Animal {
                 $id = (int)$d['id_animal'];
                 $idade = (int)$d['idade'];
                 $sexo = strtoupper(trim($d['sexo'] ?? 'F'));
+                [$racaLimpa, $obsLimpa] = self::extrairRacaEObservacao($d['raca'] ?? null, $d['observacao'] ?? '');
                 $petsDisponiveis[] = [
                     'id' => $id,
                     'nome' => $d['nome_animal'],
@@ -292,7 +348,8 @@ class Animal {
                     'sexo_sigla' => $sexo,
                     'especie' => !empty($d['cachorro']) ? 'Cachorro' : 'Gato',
                     'cachorro' => (int)$d['cachorro'],
-                    'obs' => $d['observacao'],
+                    'raca' => $racaLimpa,
+                    'obs' => $obsLimpa,
                     'vacinada' => true,
                     'castrada' => true,
                     'vermifugada' => true
@@ -358,6 +415,7 @@ class Animal {
             $idade = (int)$d['idade'];
             $sexo = strtoupper(trim($d['sexo'] ?? 'F'));
             $statusBruto = ($d['status'] ?? '') ?: 'Disponivel';
+            [$racaLimpa, $obsLimpa] = self::extrairRacaEObservacao($d['raca'] ?? null, $d['observacao'] ?? '');
             $out[] = [
                 'id' => $id,
                 'nome' => $d['nome_animal'],
@@ -374,7 +432,8 @@ class Animal {
                 'sexo_sigla' => $sexo,
                 'especie' => !empty($d['cachorro']) ? 'Cachorro' : 'Gato',
                 'cachorro' => (int)$d['cachorro'],
-                'obs' => $d['observacao'],
+                'raca' => $racaLimpa,
+                'obs' => $obsLimpa,
                 'pontuacao' => $item['pontuacao'],
                 'vacinada' => true,
                 'castrada' => true,
@@ -387,7 +446,7 @@ class Animal {
     /**
      * Cadastra um novo animal para adoção nas tabelas doar_animal e perfil_animal.
      */
-    public function cadastrarParaDoacao($nome, $porte, $idade, $sexo, $cachorro, $observacao, $status = 'Disponivel', $idOng = null) {
+    public function cadastrarParaDoacao($nome, $porte, $idade, $sexo, $cachorro, $observacao, $status = 'Disponivel', $idOng = null, $raca = '') {
         try {
             $data = [
                 'nome_animal' => mb_substr(trim($nome), 0, 30),
@@ -401,16 +460,11 @@ class Animal {
             if ($idOng !== null && (int)$idOng > 0) {
                 $data['id_ong'] = (int)$idOng;
             }
-            try {
-                $rows = $this->db->insert('doar_animal', $data);
-            } catch (Exception $e) {
-                if (isset($data['id_ong'])) {
-                    unset($data['id_ong']);
-                    $rows = $this->db->insert('doar_animal', $data);
-                } else {
-                    throw $e;
-                }
+            $racaLimpa = self::normalizarRaca($raca);
+            if ($racaLimpa !== '') {
+                $data['raca'] = $racaLimpa;
             }
+            $rows = $this->persistirDoarAnimal('insert', $data);
             if (empty($rows[0]['id_animal'])) return false;
             $id = (int)$rows[0]['id_animal'];
             $this->db->insert('perfil_animal', [
@@ -431,7 +485,7 @@ class Animal {
     /**
      * Atualiza as informações de um animal nas tabelas doar_animal e perfil_animal.
      */
-    public function atualizarAnimal($id, $nome, $porte, $idade, $sexo, $cachorro, $status, $observacao, $idOng = null) {
+    public function atualizarAnimal($id, $nome, $porte, $idade, $sexo, $cachorro, $status, $observacao, $idOng = null, $raca = null) {
         try {
             $data = [
                 'nome_animal' => mb_substr(trim($nome), 0, 30),
@@ -445,16 +499,10 @@ class Animal {
             if ($idOng !== null && (int)$idOng > 0) {
                 $data['id_ong'] = (int)$idOng;
             }
-            try {
-                $this->db->update('doar_animal', $data, ['id_animal' => 'eq.'.(int)$id]);
-            } catch (Exception $e) {
-                if (isset($data['id_ong'])) {
-                    unset($data['id_ong']);
-                    $this->db->update('doar_animal', $data, ['id_animal' => 'eq.'.(int)$id]);
-                } else {
-                    throw $e;
-                }
+            if ($raca !== null) {
+                $data['raca'] = self::normalizarRaca($raca);
             }
+            $this->persistirDoarAnimal('update', $data, (int)$id);
             $perfil = [
                 'nome_animal' => $data['nome_animal'],
                 'porte' => $data['porte'],

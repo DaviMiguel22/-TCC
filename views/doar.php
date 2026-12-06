@@ -128,6 +128,35 @@ require_once __DIR__ . '/../assets/header.php';
                     </div>
 
                     <div class="form-group">
+                        <label for="raca_animal">Raça <small>(opcional — preencha se você souber)</small></label>
+                        <input type="text" id="raca_animal" name="raca_animal" class="form-control"
+                               maxlength="60" list="listaRacasSugeridas"
+                               placeholder="Ex: SRD (Vira-lata), Labrador, Siamês... ou deixe em branco">
+                        <datalist id="listaRacasSugeridas">
+                            <option value="SRD (Vira-lata)">
+                            <option value="Labrador">
+                            <option value="Golden Retriever">
+                            <option value="Poodle">
+                            <option value="Shih Tzu">
+                            <option value="Pinscher">
+                            <option value="Dachshund">
+                            <option value="Buldogue">
+                            <option value="Pastor Alemão">
+                            <option value="Siamês">
+                            <option value="Persa">
+                            <option value="Angorá">
+                            <option value="Maine Coon">
+                        </datalist>
+                        <div class="raca-quick-options">
+                            <label class="raca-nao-sei-label">
+                                <input type="checkbox" id="racaNaoSeiCheck">
+                                <span>Não sei informar a raça</span>
+                            </label>
+                            <small id="raca-hint">Se não souber, basta marcar a opção ou deixar em branco.</small>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
                         <label for="idade">Idade estimada (em anos) <span class="req">*</span></label>
                         <div class="idade-selector-wrap">
                             <button type="button" class="idade-btn" id="idadeDecr" aria-label="Diminuir">−</button>
@@ -196,6 +225,7 @@ require_once __DIR__ . '/../assets/header.php';
                         <div class="resumo-grid">
                             <div><small>Nome</small><strong id="res-nome">—</strong></div>
                             <div><small>Espécie</small><strong id="res-especie">—</strong></div>
+                            <div><small>Raça</small><strong id="res-raca">Não informada</strong></div>
                             <div><small>Sexo</small><strong id="res-sexo">—</strong></div>
                             <div><small>Porte</small><strong id="res-porte">—</strong></div>
                             <div><small>Idade</small><strong id="res-idade">—</strong></div>
@@ -260,13 +290,17 @@ require_once __DIR__ . '/../assets/header.php';
     document.getElementById('btn-passo-2').addEventListener('click', function () {
         const porte = document.querySelector('input[name="porte"]:checked');
         const obs = document.getElementById('observacao').value.trim();
+        const racaEl = document.getElementById('raca_animal');
+        const naoSeiRaca = document.getElementById('racaNaoSeiCheck');
         if (!porte) { alert('Por favor, selecione o porte.'); return; }
         if (!obs) { alert('Por favor, informe uma observação sobre o pet.'); return; }
         // Atualiza resumo
         const especieEl = document.querySelector('input[name="cachorro"]:checked');
         const sexoEl = document.querySelector('input[name="sexo"]:checked');
+        const racaValor = (racaEl && !(naoSeiRaca && naoSeiRaca.checked)) ? racaEl.value.trim() : '';
         document.getElementById('res-nome').textContent = document.getElementById('nome_animal').value;
         document.getElementById('res-especie').textContent = especieEl ? (especieEl.value === '1' ? '🐕 Cachorro' : '🐈 Gato') : '—';
+        document.getElementById('res-raca').textContent = racaValor !== '' ? racaValor : 'Não informada';
         document.getElementById('res-sexo').textContent = sexoEl ? (sexoEl.value === 'F' ? '♀ Fêmea' : '♂ Macho') : '—';
         document.getElementById('res-porte').textContent = porte.value;
         document.getElementById('res-idade').textContent = document.getElementById('idade').value + ' ano(s)';
@@ -290,6 +324,32 @@ require_once __DIR__ . '/../assets/header.php';
         if (parseInt(idadeInput.value) < 25) { idadeInput.value = parseInt(idadeInput.value) + 1; atualizarIdade(); }
     });
     atualizarIdade();
+
+    // Controle "Não sei informar a raça"
+    const racaInput = document.getElementById('raca_animal');
+    const racaNaoSei = document.getElementById('racaNaoSeiCheck');
+    const racaHint = document.getElementById('raca-hint');
+    if (racaInput && racaNaoSei) {
+        racaNaoSei.addEventListener('change', function () {
+            if (this.checked) {
+                racaInput.value = '';
+                racaInput.readOnly = true;
+                racaInput.placeholder = 'Raça não informada';
+                if (racaHint) racaHint.textContent = 'Tudo bem! O cadastro seguirá sem raça definida.';
+            } else {
+                racaInput.readOnly = false;
+                racaInput.placeholder = 'Ex: SRD (Vira-lata), Labrador, Siamês... ou deixe em branco';
+                if (racaHint) racaHint.textContent = 'Se não souber, basta marcar a opção ou deixar em branco.';
+                racaInput.focus();
+            }
+        });
+        racaInput.addEventListener('input', function () {
+            if (this.value.trim() !== '' && racaNaoSei.checked) {
+                racaNaoSei.checked = false;
+                racaInput.readOnly = false;
+            }
+        });
+    }
 
     // Contador de caracteres
     const obsInput = document.getElementById('observacao');

@@ -204,6 +204,7 @@ class HomeController {
             $idade = (int)($_POST['idade'] ?? 1);
             $sexo = trim($_POST['sexo'] ?? 'F');
             $cachorro = (int)($_POST['cachorro'] ?? 1);
+            $raca = trim((string)($_POST['raca_animal'] ?? ''));
             $observacao = trim($_POST['observacao'] ?? '');
 
             if (empty($nome)) {
@@ -237,7 +238,7 @@ class HomeController {
             }
 
             $idOngLogada = !empty($_SESSION['usuario_id']) ? (int)$_SESSION['usuario_id'] : null;
-            $novoId = $this->animalModel->cadastrarParaDoacao($nome, $porte, $idade, $sexo, $cachorro, $observacao, 'Disponivel', $idOngLogada);
+            $novoId = $this->animalModel->cadastrarParaDoacao($nome, $porte, $idade, $sexo, $cachorro, $observacao, 'Disponivel', $idOngLogada, $raca);
             if ($novoId && ($temFotoPerfil || $temMidiasExtras)) {
                 $resultadoMidia = FotoAnimal::salvarPerfilEMidias(
                     (int)$novoId,
@@ -301,6 +302,7 @@ class HomeController {
             $sexo = trim($_POST['sexo'] ?? 'F');
             $cachorro = (int)($_POST['cachorro'] ?? 1);
             $status = trim($_POST['status'] ?? 'Disponivel');
+            $raca = isset($_POST['raca_animal']) ? trim((string)$_POST['raca_animal']) : null;
             $observacao = trim($_POST['observacao'] ?? '');
 
             if ($idAnimal <= 0 || empty($nome)) {
@@ -310,7 +312,7 @@ class HomeController {
                 ];
             } else {
                 $anterior = $this->animalModel->buscarPorId($idAnimal);
-                $sucesso = $this->animalModel->atualizarAnimal($idAnimal, $nome, $porte, $idade, $sexo, $cachorro, $status, $observacao);
+                $sucesso = $this->animalModel->atualizarAnimal($idAnimal, $nome, $porte, $idade, $sexo, $cachorro, $status, $observacao, null, $raca);
                 if ($sucesso) {
                     if ($status === 'Disponivel' && strcasecmp((string)($anterior['status'] ?? ''), 'Disponivel') !== 0) {
                         require_once __DIR__ . '/../models/AvisoDisponibilidade.php';

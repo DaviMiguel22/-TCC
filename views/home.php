@@ -427,6 +427,10 @@ require_once __DIR__ . '/../assets/header.php';
 
         <div class="modal-info-list">
             <div class="modal-info-item">
+                <span><strong>Raça:</strong></span>
+                <span id="mPetRaca"></span>
+            </div>
+            <div class="modal-info-item">
                 <span><strong>Porte:</strong></span>
                 <span id="mPetPorte"></span>
             </div>
@@ -495,6 +499,7 @@ require_once __DIR__ . '/../assets/header.php';
         document.getElementById('mPetNome').innerText = pet.nome;
         document.getElementById('mPetStatus').innerText = pet.status_label || pet.status;
         document.getElementById('mPetStatus').className = 'pet-card-badge ' + pet.status;
+        document.getElementById('mPetRaca').innerText = (pet.raca && String(pet.raca).trim() !== '') ? pet.raca : 'Não informada';
         document.getElementById('mPetPorte').innerText = pet.porte;
         document.getElementById('mPetIdade').innerText = pet.idade;
         document.getElementById('mPetSexo').innerText = pet.sexo;

@@ -107,8 +107,13 @@ class FakeResilientDb {
 }
 $fakeDb = new FakeResilientDb();
 $animalFake = new Animal($fakeDb);
-$idNovo = $animalFake->cadastrarParaDoacao('Rex', 'Médio', 2, 'M', 1, 'Dócil', 'Disponivel', 5);
-check($idNovo === 999, 'Animal::cadastrarParaDoacao faz fallback seguro se coluna id_ong não existir');
+$idNovo = $animalFake->cadastrarParaDoacao('Rex', 'Médio', 2, 'M', 1, 'Dócil', 'Disponivel', 5, 'Labrador');
+$ultimaInsertDoar = $fakeDb->inserts[count($fakeDb->inserts) - 2] ?? null;
+check($idNovo === 999 && strpos((string)($ultimaInsertDoar[1]['observacao'] ?? ''), 'Raça: Labrador') !== false, 'Animal::cadastrarParaDoacao faz fallback seguro se id_ong/raca não existirem');
+$refRacaParse = new ReflectionMethod(Animal::class, 'extrairRacaEObservacao');
+$refRacaParse->setAccessible(true);
+[$racaExt, $obsExt] = $refRacaParse->invoke(null, null, 'Raça: Labrador • Dócil');
+check($racaExt === 'Labrador' && $obsExt === 'Dócil', 'Animal::extrairRacaEObservacao recupera raça e observação limpas');
 $okAdocao = $animalFake->solicitarAdocao(1, 999, 'Quero adotar!');
 check($okAdocao === true, 'Animal::solicitarAdocao faz fallback seguro se coluna mensagem não existir');
 
@@ -230,6 +235,24 @@ check(
     strpos($painelRender, 'btn-outline-danger') !== false &&
     strpos($painelRender, 'Apagar') !== false,
     'painel_ong.php renderiza opção segura para apagar perfil de animal'
+);
+
+ob_start();
+include $root . '/views/doar.php';
+$doarRender = ob_get_clean();
+check(
+    strpos($doarRender, 'name="raca_animal"') !== false &&
+    strpos($doarRender, 'id="racaNaoSeiCheck"') !== false &&
+    strpos($doarRender, 'id="res-raca"') !== false,
+    'doar.php renderiza campo opcional de raça com opção Não sei informar'
+);
+
+$cssConteudo = (string)file_get_contents($root . '/data/css/style.css');
+check(
+    strpos($cssConteudo, '.denuncia-type-switch') !== false &&
+    strpos($cssConteudo, 'calc(100dvh - 205px)') !== false &&
+    strpos($cssConteudo, '.mapa-denuncia') !== false,
+    'style.css contém regras responsivas mobile para Adoção e Denúncia'
 );
 
 echo "\n=== 4. ROTAS HTTP E CONTROLE DE ACESSO ===\n";

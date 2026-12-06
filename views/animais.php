@@ -181,6 +181,9 @@ $totalPets = is_array($pets ?? null) ? count($pets) : 0;
                                         <h3 class="reel-pet-name"><?= htmlspecialchars($p['nome']) ?></h3>
 
                                         <div class="reel-meta-tags">
+                                            <?php if (!empty($p['raca'])): ?>
+                                                <span>🐾 <?= htmlspecialchars($p['raca']) ?></span>
+                                            <?php endif; ?>
                                             <span>📏 <?= htmlspecialchars($p['porte']) ?></span>
                                             <span>🎂 <?= htmlspecialchars($p['idade']) ?></span>
                                             <span><?= ($p['sexo_sigla'] ?? '') === 'M' ? '♂' : '♀' ?> <?= htmlspecialchars($p['sexo']) ?></span>
@@ -282,6 +285,9 @@ $totalPets = is_array($pets ?? null) ? count($pets) : 0;
                         <div class="pet-card-body">
                             <h3 class="pet-card-title"><?= htmlspecialchars($p['nome']) ?></h3>
                             <div class="pet-card-meta">
+                                <?php if (!empty($p['raca'])): ?>
+                                    <span><?= htmlspecialchars($p['raca']) ?></span>
+                                <?php endif; ?>
                                 <span><?= htmlspecialchars($p['porte']) ?></span>
                                 <span><?= htmlspecialchars($p['idade']) ?></span>
                                 <span><?= htmlspecialchars($p['sexo']) ?></span>
@@ -326,6 +332,10 @@ $totalPets = is_array($pets ?? null) ? count($pets) : 0;
             <div class="modal-info-item">
                 <span><strong>Espécie:</strong></span>
                 <span id="mPetEspecie"></span>
+            </div>
+            <div class="modal-info-item">
+                <span><strong>Raça:</strong></span>
+                <span id="mPetRaca"></span>
             </div>
             <div class="modal-info-item">
                 <span><strong>Porte:</strong></span>
@@ -512,6 +522,7 @@ $totalPets = is_array($pets ?? null) ? count($pets) : 0;
         document.getElementById('mPetStatus').innerText = pet.status_label || pet.status;
         document.getElementById('mPetStatus').className = 'pet-card-badge ' + pet.status;
         document.getElementById('mPetEspecie').innerText = pet.especie || 'Pet';
+        document.getElementById('mPetRaca').innerText = (pet.raca && String(pet.raca).trim() !== '') ? pet.raca : 'Não informada';
         document.getElementById('mPetPorte').innerText = pet.porte;
         document.getElementById('mPetIdade').innerText = pet.idade;
         document.getElementById('mPetSexo').innerText = pet.sexo;
