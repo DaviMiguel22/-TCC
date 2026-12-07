@@ -15,7 +15,7 @@ require_once __DIR__ . '/../assets/header.php';
             <p>Atualize os perfis, fotos e acompanhe em tempo real a situação de todos os pets cadastrados pela sua entidade.</p>
         </div>
         <a class="btn btn-primary" href="index.php?pagina=doar">
-            <i class="fa-solid fa-plus" aria-hidden="true"></i> Cadastrar Animal
+            <i class="fa-solid fa-plus" aria-hidden="true"></i> Cadastrar Pet
         </a>
     </div>
 

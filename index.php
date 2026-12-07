@@ -20,13 +20,19 @@ $acao   = $_GET['acao'] ?? 'index';
 // Permissões aplicadas antes de carregar qualquer página ou controller.
 $tipo = $_SESSION['usuario_tipo'] ?? 'visitante';
 $logado = !empty($_SESSION['usuario_id']);
-$restritoOng = $pagina === 'painel_ong' || $pagina === 'doar' ||
+$restritoOng = $pagina === 'painel_ong' ||
     ($pagina === 'denunciar' && $acao === 'atualizar_status') ||
     (in_array($pagina, ['home','animais'], true) && $acao === 'editar_pet');
 if ($restritoOng && (!$logado || $tipo !== 'ong')) {
     http_response_code(403);
     $_SESSION['flash_msg'] = ['tipo'=>'error','texto'=>'Área exclusiva para ONGs autenticadas.'];
     header('Location: index.php?pagina=' . ($logado ? 'home' : 'login&tipo=ong'));
+    exit;
+}
+if ($pagina === 'doar' && (!$logado || !in_array($tipo, ['usuario', 'ong'], true))) {
+    http_response_code(403);
+    $_SESSION['flash_msg'] = ['tipo' => 'warning', 'texto' => 'Faça login como usuário ou ONG para cadastrar um pet para adoção.'];
+    header('Location: index.php?pagina=login');
     exit;
 }
 if (in_array($pagina, ['home','animais'], true) && $acao === 'adotar' && (!$logado || $tipo !== 'usuario')) {

@@ -1,7 +1,16 @@
 <?php
 // views/doar.php
-$pageTitle = "M.A.V.I. – Cadastrar Animal para Doação";
+$ehOngLogada = (($_SESSION['usuario_tipo'] ?? '') === 'ong');
+$pageTitle = $ehOngLogada ? "M.A.V.I. – Cadastrar Pet" : "M.A.V.I. – Doar Pet";
 require_once __DIR__ . '/../assets/header.php';
+
+$ongsDisponiveis = is_array($ongsDisponiveis ?? null) ? $ongsDisponiveis : [];
+$ongLogadaDados = is_array($ongLogadaDados ?? null) ? $ongLogadaDados : null;
+$ongPreSelecionadaId = $ehOngLogada
+    ? (int)($ongLogadaDados['id_ong'] ?? ($_SESSION['usuario_id'] ?? 0))
+    : 0;
+$telefonePadraoDoador = (string)($usuarioLogado['telefone'] ?? '');
+$ongsDoarJson = json_encode($ongsDisponiveis, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 ?>
 
 <main class="standard-page">
@@ -10,8 +19,10 @@ require_once __DIR__ . '/../assets/header.php';
 
             <div class="auth-header">
                 <span class="auth-logo">🐾</span>
-                <h1>Cadastrar Animal para Doação</h1>
-                <p>Ajude um cãozinho ou gatinho a encontrar um novo lar cheio de carinho.</p>
+                <h1><?= $ehOngLogada ? 'Cadastrar Pet para Adoção' : 'Doar Pet para Adoção' ?></h1>
+                <p><?= $ehOngLogada
+                    ? 'Cadastre um novo animal sob os cuidados da sua instituição no catálogo da M.A.V.I.'
+                    : 'Ajude um cãozinho ou gatinho a encontrar um novo lar levando-o até uma ONG parceira.' ?></p>
             </div>
 
             <!-- Indicador de Progresso -->
@@ -28,7 +39,7 @@ require_once __DIR__ . '/../assets/header.php';
                 <div class="doar-step-line"></div>
                 <div class="doar-step" id="step-indicator-3">
                     <span class="doar-step-num">3</span>
-                    <span>Foto &amp; Envio</span>
+                    <span>ONG &amp; Envio</span>
                 </div>
             </div>
 
@@ -179,7 +190,7 @@ require_once __DIR__ . '/../assets/header.php';
                             ← Voltar
                         </button>
                         <button type="button" class="btn btn-primary btn-block btn-lg" id="btn-passo-2" style="flex:1;">
-                            Próximo — Foto &amp; Envio →
+                            Próximo — ONG &amp; Envio →
                         </button>
                     </div>
                 </div>
@@ -219,6 +230,84 @@ require_once __DIR__ . '/../assets/header.php';
                         <div id="extrasPreviewGrid" class="extras-preview-grid" hidden></div>
                     </div>
 
+                    <!-- 3. ONG DE ACOLHIMENTO & MAPA INTERATIVO -->
+                    <div class="recommendation-preferences doar-ong-box" id="blocoOngDoar">
+                        <div class="recommendation-preferences-head">
+                            <span>🏥</span>
+                            <div style="flex:1;min-width:0;">
+                                <strong><?= $ehOngLogada ? '3. ONG responsável pelo acolhimento (sua instituição)' : '3. ONG onde o pet será levado para aguardar adoção' ?></strong>
+                                <small><?= $ehOngLogada
+                                    ? 'Dados preenchidos automaticamente com a sua conta de ONG.'
+                                    : 'Ative sua localização para selecionar a ONG mais próxima ou escolha manualmente no mapa.' ?></small>
+                            </div>
+                            <button type="button" id="btnGpsDoar" class="location-btn">
+                                <i class="fa-solid fa-crosshairs" aria-hidden="true"></i>
+                                <?= $ehOngLogada ? 'Ver ONGs próximas' : 'ONG mais próxima' ?>
+                            </button>
+                        </div>
+
+                        <?php if ($ehOngLogada && $ongLogadaDados): ?>
+                            <div class="doar-ong-prefill-badge" id="ongLogadaAutoCard">
+                                <span class="doar-prefill-kicker">✓ Preenchido automaticamente com seus dados</span>
+                                <strong><?= htmlspecialchars((string)($ongLogadaDados['nome_ong'] ?? '')) ?></strong>
+                                <small>
+                                    <?= htmlspecialchars((string)($ongLogadaDados['localizacao'] ?? 'Localização não informada')) ?>
+                                    <?php if (!empty($ongLogadaDados['email'])): ?>
+                                        • <?= htmlspecialchars((string)$ongLogadaDados['email']) ?>
+                                    <?php endif; ?>
+                                    <?php if (!empty($ongLogadaDados['telefone'])): ?>
+                                        • <?= htmlspecialchars((string)$ongLogadaDados['telefone']) ?>
+                                    <?php endif; ?>
+                                </small>
+                            </div>
+                        <?php endif; ?>
+
+                        <div class="geo-permission-bar" id="geoBannerDoar" hidden>
+                            <div class="geo-permission-text">
+                                <span>🛰️</span>
+                                <span>Permita sua localização para encontrarmos automaticamente a ONG mais próxima para levar o pet.</span>
+                            </div>
+                            <div class="geo-permission-actions">
+                                <button type="button" class="btn btn-sm btn-primary" id="btnPermitirGeoDoar">Permitir localização</button>
+                                <button type="button" class="btn btn-sm btn-link" id="btnRecusarGeoDoar">Escolher no mapa</button>
+                            </div>
+                        </div>
+                        <small id="statusGeoDoar" class="geo-status-note"></small>
+
+                        <div class="form-group" style="margin-top: 10px;">
+                            <label for="id_ong_acolhimento">ONG selecionada <span class="req">*</span></label>
+                            <select id="id_ong_acolhimento" name="id_ong_acolhimento" class="form-control" required>
+                                <option value="">Selecione na lista ou clique em um pino no mapa...</option>
+                                <?php foreach ($ongsDisponiveis as $ongItem):
+                                    $idO = (int)($ongItem['id_ong'] ?? 0);
+                                    $sel = ($ongPreSelecionadaId > 0 && $ongPreSelecionadaId === $idO);
+                                ?>
+                                    <option value="<?= $idO ?>"
+                                            data-lat="<?= htmlspecialchars((string)($ongItem['latitude'] ?? '')) ?>"
+                                            data-lng="<?= htmlspecialchars((string)($ongItem['longitude'] ?? '')) ?>"
+                                            data-local="<?= htmlspecialchars((string)($ongItem['localizacao'] ?? '')) ?>"
+                                            data-tel="<?= htmlspecialchars((string)($ongItem['telefone'] ?? '')) ?>"
+                                            <?= $sel ? 'selected' : '' ?>>
+                                        <?= htmlspecialchars((string)($ongItem['nome_ong'] ?? 'ONG')) ?><?= !empty($ongItem['localizacao']) ? ' — ' . htmlspecialchars((string)$ongItem['localizacao']) : '' ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                        </div>
+
+                        <div id="mapa-doar-ong" class="mapa-doar-ong" aria-label="Mapa para escolher a ONG onde o pet será levado"></div>
+                        <div class="doar-ong-resumo-card" id="ongSelecionadaResumo" hidden></div>
+
+                        <?php if (!$ehOngLogada): ?>
+                            <div class="form-group" style="margin-top: 12px; margin-bottom: 0;">
+                                <label for="telefone_doador">Seu telefone para entrega do pet na ONG <small>(opcional)</small></label>
+                                <input type="tel" id="telefone_doador" name="telefone_doador" class="form-control"
+                                       maxlength="25" value="<?= htmlspecialchars($telefonePadraoDoador) ?>"
+                                       placeholder="(14) 99999-9999" autocomplete="tel">
+                                <small>A ONG escolhida receberá um e-mail automático com seu contato para combinar o recebimento do animal.</small>
+                            </div>
+                        <?php endif; ?>
+                    </div>
+
                     <!-- Resumo rápido antes de publicar -->
                     <div class="doar-resumo" id="resumoFinal">
                         <span class="section-label">📋 RESUMO DO CADASTRO</span>
@@ -229,6 +318,7 @@ require_once __DIR__ . '/../assets/header.php';
                             <div><small>Sexo</small><strong id="res-sexo">—</strong></div>
                             <div><small>Porte</small><strong id="res-porte">—</strong></div>
                             <div><small>Idade</small><strong id="res-idade">—</strong></div>
+                            <div><small>ONG de Destino</small><strong id="res-ong">—</strong></div>
                         </div>
                     </div>
 
@@ -237,7 +327,7 @@ require_once __DIR__ . '/../assets/header.php';
                             ← Voltar
                         </button>
                         <button type="submit" class="btn btn-primary btn-block btn-lg" style="flex:1;">
-                            Publicar Pet para Adoção 🐾
+                            <?= $ehOngLogada ? 'Cadastrar Pet para Adoção 🐾' : 'Doar Pet para Adoção 🐾' ?>
                         </button>
                     </div>
                 </div>
@@ -252,6 +342,9 @@ require_once __DIR__ . '/../assets/header.php';
     </div>
 </main>
 
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="assets/js/geolocalizacao.js"></script>
 <script>
 (function () {
     // Navegação entre etapas
@@ -272,6 +365,9 @@ require_once __DIR__ . '/../assets/header.php';
             ind.classList.toggle('active', i <= n);
             ind.classList.toggle('done', i < n);
         });
+        if (n === 2) {
+            ativarMapaDoarEtapa3();
+        }
         window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
@@ -499,6 +595,203 @@ require_once __DIR__ . '/../assets/header.php';
             adicionarArquivosExtras(e.dataTransfer.files);
         }
     });
+
+    // 3. Mapa interativo + ONG mais próxima automática (Etapa 3)
+    const ongsDoar = <?= $ongsDoarJson ?: '[]' ?>;
+    const ehOngSessao = <?= $ehOngLogada ? 'true' : 'false' ?>;
+    const selectOng = document.getElementById('id_ong_acolhimento');
+    const resumoOngEl = document.getElementById('ongSelecionadaResumo');
+    const resOngFinalEl = document.getElementById('res-ong');
+    const btnGpsDoar = document.getElementById('btnGpsDoar');
+
+    let mapaDoar = null;
+    let geoCtrlDoar = null;
+    let marcadorUsuarioDoar = null;
+    let userCoords = null;
+    const marcadoresOngDoar = new Map();
+
+    function escaparDoar(v) {
+        return String(v ?? '').replace(/[&<>'"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));
+    }
+
+    function calcularDistKm(lat1, lng1, lat2, lng2) {
+        const R = 6371;
+        const dLat = (lat2 - lat1) * Math.PI / 180;
+        const dLng = (lng2 - lng1) * Math.PI / 180;
+        const a = Math.sin(dLat / 2) ** 2 +
+            Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLng / 2) ** 2;
+        return R * 2 * Math.asin(Math.min(1, Math.sqrt(a)));
+    }
+
+    function atualizarResumoOngSelecionada(centralizarMapa = false) {
+        if (!selectOng) return;
+        const idSel = String(selectOng.value || '');
+        const ong = ongsDoar.find(o => String(o.id_ong) === idSel);
+
+        if (resOngFinalEl) {
+            resOngFinalEl.textContent = ong ? ong.nome_ong : 'Não selecionada';
+        }
+        if (!resumoOngEl) return;
+
+        if (!ong) {
+            resumoOngEl.hidden = true;
+            resumoOngEl.innerHTML = '';
+            return;
+        }
+
+        const oLat = Number(ong.latitude);
+        const oLng = Number(ong.longitude);
+        let distTxt = '';
+        if (userCoords && Number.isFinite(oLat) && Number.isFinite(oLng)) {
+            const km = calcularDistKm(userCoords.lat, userCoords.lng, oLat, oLng);
+            distTxt = ` • ~${km.toFixed(1)} km de você`;
+        }
+
+        resumoOngEl.innerHTML = `
+            <strong>🏥 ${escaparDoar(ong.nome_ong)}</strong>
+            <span>📍 ${escaparDoar(ong.localizacao || 'Endereço não informado')}${escaparDoar(distTxt)}</span>
+            ${ong.telefone ? `<small>☎ ${escaparDoar(ong.telefone)}</small>` : ''}
+        `;
+        resumoOngEl.hidden = false;
+
+        if (centralizarMapa && mapaDoar && Number.isFinite(oLat) && Number.isFinite(oLng)) {
+            mapaDoar.flyTo([oLat, oLng], 14, { duration: 0.7 });
+            const mk = marcadoresOngDoar.get(idSel);
+            if (mk) mk.openPopup();
+        }
+    }
+
+    window.selecionarOngDoarNoMapa = function (idOng) {
+        if (!selectOng) return;
+        selectOng.value = String(idOng);
+        atualizarResumoOngSelecionada(true);
+    };
+
+    function selecionarOngMaisProximaDoar(lat, lng) {
+        let melhor = null;
+        let menorKm = Infinity;
+        ongsDoar.forEach(ong => {
+            const oLat = Number(ong.latitude);
+            const oLng = Number(ong.longitude);
+            if (!Number.isFinite(oLat) || !Number.isFinite(oLng)) return;
+            const km = calcularDistKm(lat, lng, oLat, oLng);
+            if (km < menorKm) {
+                menorKm = km;
+                melhor = ong;
+            }
+        });
+        if (melhor && selectOng) {
+            selectOng.value = String(melhor.id_ong);
+            atualizarResumoOngSelecionada(true);
+            const stEl = document.getElementById('statusGeoDoar');
+            if (stEl) {
+                stEl.textContent = `📍 ONG mais próxima selecionada: ${melhor.nome_ong} (~${menorKm.toFixed(1)} km). Você pode trocar no mapa se preferir.`;
+                stEl.dataset.geoState = 'success';
+            }
+        }
+    }
+
+    function ativarMapaDoarEtapa3() {
+        if (!mapaDoar && typeof L !== 'undefined') {
+            const mapEl = document.getElementById('mapa-doar-ong');
+            if (mapEl) {
+                mapaDoar = L.map(mapEl, { scrollWheelZoom: true }).setView([-23.55052, -46.633308], 7);
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                    maxZoom: 19,
+                    attribution: '&copy; OpenStreetMap contributors'
+                }).addTo(mapaDoar);
+
+                const bounds = [];
+                ongsDoar.forEach(ong => {
+                    const lat = Number(ong.latitude);
+                    const lng = Number(ong.longitude);
+                    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+                    bounds.push([lat, lng]);
+                    const mk = L.marker([lat, lng]).addTo(mapaDoar);
+                    mk.bindPopup(`
+                        <div class="map-popup">
+                            <strong>${escaparDoar(ong.nome_ong)}</strong>
+                            <span>📍 ${escaparDoar(ong.localizacao || 'Localização não informada')}</span>
+                            <button type="button" class="btn btn-sm btn-primary" style="margin-top:6px;width:100%;" onclick="selecionarOngDoarNoMapa(${Number(ong.id_ong)})">
+                                Escolher esta ONG
+                            </button>
+                        </div>
+                    `);
+                    mk.on('click', () => {
+                        if (selectOng) {
+                            selectOng.value = String(ong.id_ong);
+                            atualizarResumoOngSelecionada(false);
+                        }
+                    });
+                    marcadoresOngDoar.set(String(ong.id_ong), mk);
+                });
+
+                if (bounds.length) {
+                    mapaDoar.fitBounds(bounds, { padding: [36, 36] });
+                }
+
+                if (window.MaviGeo && !geoCtrlDoar) {
+                    geoCtrlDoar = MaviGeo.iniciarLocalizacaoAutomatica({
+                        bannerEl: document.getElementById('geoBannerDoar'),
+                        statusEl: document.getElementById('statusGeoDoar'),
+                        btnPermitirEl: document.getElementById('btnPermitirGeoDoar'),
+                        btnRecusarEl: document.getElementById('btnRecusarGeoDoar'),
+                        solicitarAoCarregar: !ehOngSessao,
+                        aoObterCoordenadas: (lat, lng, manual) => {
+                            userCoords = { lat, lng };
+                            if (marcadorUsuarioDoar) marcadorUsuarioDoar.remove();
+                            marcadorUsuarioDoar = L.circleMarker([lat, lng], {
+                                radius: 8,
+                                color: '#d9651e',
+                                weight: 3,
+                                fillColor: '#ffffff',
+                                fillOpacity: 1
+                            }).addTo(mapaDoar).bindPopup('📍 Você está aqui');
+
+                            if (!ehOngSessao || manual) {
+                                selecionarOngMaisProximaDoar(lat, lng);
+                            } else {
+                                atualizarResumoOngSelecionada(false);
+                            }
+                        }
+                    });
+                }
+            }
+        }
+
+        setTimeout(() => {
+            if (mapaDoar) {
+                mapaDoar.invalidateSize();
+                atualizarResumoOngSelecionada(Boolean(selectOng && selectOng.value));
+            } else {
+                atualizarResumoOngSelecionada(false);
+            }
+        }, 80);
+    }
+
+    if (selectOng) {
+        selectOng.addEventListener('change', () => atualizarResumoOngSelecionada(true));
+        atualizarResumoOngSelecionada(false);
+    }
+
+    if (btnGpsDoar) {
+        btnGpsDoar.addEventListener('click', () => {
+            if (geoCtrlDoar) {
+                geoCtrlDoar.then(ctrl => ctrl && ctrl.capturar(true));
+            }
+        });
+    }
+
+    const formDoarEl = document.getElementById('formDoar');
+    if (formDoarEl) {
+        formDoarEl.addEventListener('submit', function (e) {
+            if (selectOng && !selectOng.value) {
+                e.preventDefault();
+                alert('Por favor, selecione a ONG onde o pet será levado para aguardar adoção.');
+                selectOng.focus();
+            }
+        });
+    }
 })();
 </script>
 

@@ -195,6 +195,17 @@ check(strpos($headerHtml, 'themeToggleBtn') !== false, 'Header contém botão de
 check(strpos($headerHtml, 'pagina=denunciar') !== false, 'Header contém link para Denunciar');
 check(strpos($headerHtml, 'title="Associação Protetora de Animais do Brasil"') !== false, 'Header preserva nome completo da ONG no tooltip title');
 check(strpos($headerHtml, '>Associação Pr...<') !== false, 'Header simplifica o nome longo exibido no badge');
+check(strpos($headerHtml, 'Cadastrar Pet') !== false, 'Header exibe Cadastrar Pet para usuários do tipo ONG');
+
+$_SESSION['usuario_tipo'] = 'usuario';
+$_SESSION['usuario_nome'] = 'Maria Silva';
+ob_start();
+include $root . '/assets/header.php';
+$headerUsuarioHtml = ob_get_clean();
+check(strpos($headerUsuarioHtml, 'Doar Pet') !== false && strpos($headerUsuarioHtml, 'pagina=doar') !== false && strpos($headerUsuarioHtml, 'pagina=painel_ong') === false, 'Header exibe Doar Pet para usuário padrão sem exibir painel de ONG');
+
+$_SESSION['usuario_tipo'] = 'ong';
+$_SESSION['usuario_nome'] = 'Associação Protetora de Animais do Brasil';
 
 $petDestaque = $animalModel->buscarDestaque();
 $outrosPets = [['id' => 2, 'nome' => "Cão D'Água", 'status' => 'Disponivel', 'imagem' => 'assets/img/mel-galeria.jpg', 'porte' => 'Médio', 'idade' => '2 anos', 'sexo' => 'Macho', 'obs' => "Brincalhão <script>alert(1)</script>", 'id_ong' => 1]];
@@ -237,14 +248,45 @@ check(
     'painel_ong.php renderiza opção segura para apagar perfil de animal'
 );
 
+$ongsDisponiveis = $ongModel->listarAtivas();
+$ongLogadaDados = [
+    'id_ong' => 7,
+    'nome_ong' => 'ONG Protetora Teste',
+    'email' => 'contato@ongteste.org',
+    'telefone' => '14998810121',
+    'localizacao' => 'Bauru - SP',
+    'latitude' => -22.3145,
+    'longitude' => -49.0606,
+];
+$ongsDisponiveis[] = $ongLogadaDados;
+
+$_SESSION['usuario_tipo'] = 'ong';
 ob_start();
 include $root . '/views/doar.php';
-$doarRender = ob_get_clean();
+$doarOngRender = ob_get_clean();
 check(
-    strpos($doarRender, 'name="raca_animal"') !== false &&
-    strpos($doarRender, 'id="racaNaoSeiCheck"') !== false &&
-    strpos($doarRender, 'id="res-raca"') !== false,
-    'doar.php renderiza campo opcional de raça com opção Não sei informar'
+    strpos($doarOngRender, 'Cadastrar Pet para Adoção') !== false &&
+    strpos($doarOngRender, 'id="ongLogadaAutoCard"') !== false &&
+    strpos($doarOngRender, 'ONG Protetora Teste') !== false &&
+    strpos($doarOngRender, 'id="mapa-doar-ong"') !== false,
+    'doar.php preenche dados da ONG automaticamente e exibe Cadastrar Pet para ONGs'
+);
+
+$_SESSION['usuario_tipo'] = 'usuario';
+$usuarioLogado['telefone'] = '(14) 99881-0121';
+ob_start();
+include $root . '/views/doar.php';
+$doarUsuarioRender = ob_get_clean();
+check(
+    strpos($doarUsuarioRender, 'Doar Pet para Adoção') !== false &&
+    strpos($doarUsuarioRender, 'name="raca_animal"') !== false &&
+    strpos($doarUsuarioRender, 'id="racaNaoSeiCheck"') !== false &&
+    strpos($doarUsuarioRender, 'id="res-raca"') !== false &&
+    strpos($doarUsuarioRender, 'name="id_ong_acolhimento"') !== false &&
+    strpos($doarUsuarioRender, 'name="telefone_doador"') !== false &&
+    strpos($doarUsuarioRender, 'id="mapa-doar-ong"') !== false &&
+    strpos($doarUsuarioRender, 'id="geoBannerDoar"') !== false,
+    'doar.php libera página para usuário padrão com mapa de ONGs, geolocalização, raça e telefone pré-preenchido'
 );
 
 $cssConteudo = (string)file_get_contents($root . '/data/css/style.css');

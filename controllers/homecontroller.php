@@ -185,17 +185,57 @@ class HomeController {
 
     /**
      * Cadastro de animal para doação (tabelas doar_animal e perfil_animal)
-     * Exclusivo para entidades do tipo ONG
+     * Disponível para usuários comuns (levando o pet à ONG escolhida) e ONGs (pré-preenchida).
      */
     public function doar() {
-        // Apenas contas de ONG podem doar/cadastrar animais para adoção
-        if (empty($_SESSION['usuario_tipo']) || $_SESSION['usuario_tipo'] !== 'ong') {
+        $usuarioTipo = (string)($_SESSION['usuario_tipo'] ?? '');
+        $usuarioId = (int)($_SESSION['usuario_id'] ?? 0);
+
+        if ($usuarioId <= 0 || !in_array($usuarioTipo, ['usuario', 'ong'], true)) {
             $_SESSION['flash_msg'] = [
                 'tipo' => 'warning',
-                'texto' => '⚠️ Apenas ONGs e Abrigos parceiros podem cadastrar animais para doação. Faça login com uma conta de ONG para continuar!'
+                'texto' => '⚠️ Faça login com sua conta de usuário ou ONG para cadastrar um animal para adoção!'
             ];
-            header('Location: index.php?pagina=login&tipo=ong');
+            header('Location: index.php?pagina=login');
             exit;
+        }
+
+        require_once __DIR__ . '/../models/Ong.php';
+        $ongModel = new Ong();
+        $ongsDisponiveis = $ongModel->listarAtivas();
+        $ongLogadaDados = null;
+        $telefoneUsuarioPadrao = '';
+
+        if ($usuarioTipo === 'ong') {
+            $ongLogadaDados = $ongModel->buscarPorId($usuarioId);
+            if (!$ongLogadaDados) {
+                $ongLogadaDados = [
+                    'id_ong' => $usuarioId,
+                    'nome_ong' => (string)($_SESSION['usuario_nome'] ?? 'ONG Parceira'),
+                    'email' => (string)($_SESSION['usuario_email'] ?? ''),
+                    'telefone' => '',
+                    'localizacao' => '',
+                    'disponibilidade' => true,
+                    'latitude' => null,
+                    'longitude' => null,
+                ];
+            }
+            $jaNaLista = false;
+            foreach ($ongsDisponiveis as $o) {
+                if ((int)($o['id_ong'] ?? 0) === $usuarioId) {
+                    $jaNaLista = true;
+                    break;
+                }
+            }
+            if (!$jaNaLista) {
+                array_unshift($ongsDisponiveis, $ongLogadaDados);
+            }
+        } else {
+            require_once __DIR__ . '/../models/usuario.php';
+            $uDados = (new Usuario())->buscarPorId($usuarioId);
+            if ($uDados && !empty($uDados['telefone'])) {
+                $telefoneUsuarioPadrao = (string)$uDados['telefone'];
+            }
         }
 
         if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -206,11 +246,33 @@ class HomeController {
             $cachorro = (int)($_POST['cachorro'] ?? 1);
             $raca = trim((string)($_POST['raca_animal'] ?? ''));
             $observacao = trim($_POST['observacao'] ?? '');
+            $idOngInput = filter_var($_POST['id_ong_acolhimento'] ?? null, FILTER_VALIDATE_INT);
+            $idOngDestino = ($idOngInput && $idOngInput > 0) ? (int)$idOngInput : ($usuarioTipo === 'ong' ? $usuarioId : 0);
+
+            $ongEscolhida = null;
+            foreach ($ongsDisponiveis as $o) {
+                if ((int)($o['id_ong'] ?? 0) === $idOngDestino) {
+                    $ongEscolhida = $o;
+                    break;
+                }
+            }
+            if (!$ongEscolhida && $idOngDestino > 0) {
+                $ongEscolhida = $ongModel->buscarPorId($idOngDestino) ?: null;
+            }
 
             if (empty($nome)) {
                 $_SESSION['flash_msg'] = [
                     'tipo' => 'error',
                     'texto' => 'O nome do animal é obrigatório!'
+                ];
+                header('Location: index.php?pagina=doar');
+                exit;
+            }
+
+            if ($usuarioTipo === 'usuario' && (!$ongEscolhida || $idOngDestino <= 0)) {
+                $_SESSION['flash_msg'] = [
+                    'tipo' => 'error',
+                    'texto' => 'Por favor, selecione no mapa ou na lista a ONG onde o animal será levado.'
                 ];
                 header('Location: index.php?pagina=doar');
                 exit;
@@ -237,8 +299,17 @@ class HomeController {
                 }
             }
 
-            $idOngLogada = !empty($_SESSION['usuario_id']) ? (int)$_SESSION['usuario_id'] : null;
-            $novoId = $this->animalModel->cadastrarParaDoacao($nome, $porte, $idade, $sexo, $cachorro, $observacao, 'Disponivel', $idOngLogada, $raca);
+            $novoId = $this->animalModel->cadastrarParaDoacao(
+                $nome,
+                $porte,
+                $idade,
+                $sexo,
+                $cachorro,
+                $observacao,
+                'Disponivel',
+                $idOngDestino > 0 ? $idOngDestino : null,
+                $raca
+            );
             if ($novoId && ($temFotoPerfil || $temMidiasExtras)) {
                 $resultadoMidia = FotoAnimal::salvarPerfilEMidias(
                     (int)$novoId,
@@ -250,11 +321,29 @@ class HomeController {
                 }
             }
 
-
             if ($novoId) {
+                $emailOngOk = false;
+                if ($usuarioTipo === 'usuario' && $ongEscolhida) {
+                    $telefoneDoador = mb_substr(trim((string)($_POST['telefone_doador'] ?? $telefoneUsuarioPadrao)), 0, 25, 'UTF-8');
+                    $emailOngOk = $this->notificarOngDoacaoPet($ongEscolhida, [
+                        'nome' => $nome,
+                        'especie' => !empty($cachorro) ? 'Cachorro' : 'Gato',
+                        'raca' => $raca,
+                        'porte' => $porte,
+                        'idade' => $idade,
+                        'sexo' => $sexo === 'M' ? 'Macho' : 'Fêmea',
+                        'obs' => $observacao,
+                    ], $telefoneDoador);
+                }
+
+                $nomeOngMsg = !empty($ongEscolhida['nome_ong']) ? ' Vinculado à ONG ' . $ongEscolhida['nome_ong'] . '.' : '';
+                $avisoEmailMsg = ($usuarioTipo === 'usuario' && $emailOngOk)
+                    ? ' A ONG foi notificada por e-mail sobre a entrega do pet.'
+                    : '';
+
                 $_SESSION['flash_msg'] = $_SESSION['flash_msg'] ?? [
                     'tipo' => 'success',
-                    'texto' => '🐾 Animal cadastrado para doação com sucesso! Ele já está disponível no catálogo.'
+                    'texto' => '🐾 Animal cadastrado para doação com sucesso e publicado como Disponível!' . $nomeOngMsg . $avisoEmailMsg
                 ];
                 header('Location: index.php?pagina=animais');
                 exit;
@@ -269,10 +358,11 @@ class HomeController {
         }
 
         $usuarioLogado = [
-            'id' => $_SESSION['usuario_id'] ?? null,
+            'id' => $usuarioId,
             'nome' => $_SESSION['usuario_nome'] ?? null,
             'email' => $_SESSION['usuario_email'] ?? null,
-            'tipo' => $_SESSION['usuario_tipo'] ?? 'usuario'
+            'tipo' => $usuarioTipo,
+            'telefone' => $telefoneUsuarioPadrao,
         ];
 
         $flash = $_SESSION['flash_msg'] ?? null;
@@ -421,6 +511,64 @@ class HomeController {
         exit;
     }
 
+    private function resolverEmailOng(?array $ong): string {
+        $emailDestino = trim((string)($ong['email'] ?? ''));
+        if ($emailDestino === '') {
+            $emailDestino = MailService::env('MAIL_ONG_RESPONSAVEL');
+        }
+        if ($emailDestino === '') {
+            $emailDestino = MailService::env('MAIL_FROM');
+        }
+        return filter_var($emailDestino, FILTER_VALIDATE_EMAIL) ? $emailDestino : '';
+    }
+
+    /**
+     * Dispara um e-mail para a ONG escolhida quando um usuário padrão doa um pet que será levado até ela.
+     */
+    private function notificarOngDoacaoPet(array $ongDestino, array $petDados, string $telefoneDoador = ''): bool {
+        require_once __DIR__ . '/../services/MailService.php';
+        $emailDestino = $this->resolverEmailOng($ongDestino);
+        if ($emailDestino === '') {
+            error_log('notificarOngDoacaoPet: nenhum e-mail válido encontrado para a ONG.');
+            return false;
+        }
+
+        $nomeOng = htmlspecialchars((string)($ongDestino['nome_ong'] ?? 'Equipe da ONG'), ENT_QUOTES, 'UTF-8');
+        $nomePet = htmlspecialchars((string)($petDados['nome'] ?? 'Pet'), ENT_QUOTES, 'UTF-8');
+        $racaTxt = trim((string)($petDados['raca'] ?? ''));
+        $racaHtml = htmlspecialchars($racaTxt !== '' ? $racaTxt : 'Não informada', ENT_QUOTES, 'UTF-8');
+        $doadorNome = htmlspecialchars((string)($_SESSION['usuario_nome'] ?? 'Usuário M.A.V.I.'), ENT_QUOTES, 'UTF-8');
+        $doadorEmailRaw = trim((string)($_SESSION['usuario_email'] ?? ''));
+        $doadorEmail = htmlspecialchars($doadorEmailRaw !== '' ? $doadorEmailRaw : 'Não informado', ENT_QUOTES, 'UTF-8');
+        $doadorTel = htmlspecialchars($telefoneDoador !== '' ? $telefoneDoador : 'Não informado', ENT_QUOTES, 'UTF-8');
+        $obsHtml = htmlspecialchars((string)($petDados['obs'] ?? ''), ENT_QUOTES, 'UTF-8');
+
+        $assunto = "M.A.V.I. — Novo pet doado para acolhimento: {$petDados['nome']}";
+        $corpoHtml = '<div style="font-family:Segoe UI,Arial,sans-serif;max-width:560px;margin:0 auto;padding:24px;background:#fdfaf6;border:1px solid #ebdcd0;border-radius:16px;color:#342820;">'
+            . '<h2 style="color:#d9651e;margin-top:0;">🐾 Novo Pet Doado para Sua ONG</h2>'
+            . '<p style="font-size:15px;line-height:1.6;">Olá, <strong>' . $nomeOng . '</strong>! Um usuário cadastrou um animal na página <strong>Doar Pet</strong> e selecionou a sua instituição como local onde o pet será levado para aguardar adoção.</p>'
+            . '<div style="background:#ffffff;border:1px solid #ebdcd0;border-radius:12px;padding:14px 16px;margin:14px 0;">'
+            . '<p style="margin:4px 0;"><strong>Animal:</strong> ' . $nomePet . ' (' . htmlspecialchars((string)($petDados['especie'] ?? ''), ENT_QUOTES, 'UTF-8') . ' • Raça: ' . $racaHtml . ')</p>'
+            . '<p style="margin:4px 0;"><strong>Características:</strong> ' . htmlspecialchars((string)($petDados['porte'] ?? ''), ENT_QUOTES, 'UTF-8') . ' • ' . (int)($petDados['idade'] ?? 0) . ' ano(s) • ' . htmlspecialchars((string)($petDados['sexo'] ?? ''), ENT_QUOTES, 'UTF-8') . '</p>'
+            . '<p style="margin:4px 0;"><strong>Observações:</strong> ' . $obsHtml . '</p>'
+            . '</div>'
+            . '<div style="background:#fff3e8;border-left:4px solid #d9651e;border-radius:0 10px 10px 0;padding:12px 16px;margin:14px 0;">'
+            . '<p style="margin:4px 0;"><strong>Doador:</strong> ' . $doadorNome . '</p>'
+            . '<p style="margin:4px 0;"><strong>E-mail:</strong> ' . $doadorEmail . '</p>'
+            . '<p style="margin:4px 0;"><strong>Telefone para entrega:</strong> ' . $doadorTel . '</p>'
+            . '</div>'
+            . '<small style="color:#948275;">O pet já foi publicado como Disponível no catálogo do M.A.V.I. vinculado à sua ONG.</small>'
+            . '</div>';
+
+        return MailService::enviar(
+            $emailDestino,
+            $assunto,
+            $corpoHtml,
+            '',
+            $doadorEmailRaw !== '' ? $doadorEmailRaw : null
+        );
+    }
+
     /**
      * Dispara um e-mail para a ONG responsável pelo animal quando uma adoção é solicitada.
      */
@@ -443,14 +591,8 @@ class HomeController {
             $ongResponsavel = $ativas[0] ?? null;
         }
 
-        $emailDestino = trim((string)($ongResponsavel['email'] ?? ''));
+        $emailDestino = $this->resolverEmailOng($ongResponsavel);
         if ($emailDestino === '') {
-            $emailDestino = MailService::env('MAIL_ONG_RESPONSAVEL');
-        }
-        if ($emailDestino === '') {
-            $emailDestino = MailService::env('MAIL_FROM');
-        }
-        if ($emailDestino === '' || !filter_var($emailDestino, FILTER_VALIDATE_EMAIL)) {
             error_log('notificarOngAdocao: nenhum e-mail de ONG responsável encontrado.');
             return false;
         }

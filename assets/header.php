@@ -96,9 +96,13 @@ $ogCurrentUrl = $ogScheme . '://' . $ogHost . ((string)($_SERVER['REQUEST_URI'] 
                 <li><a href="index.php?pagina=animais" class="nav-link <?= $paginaAtual === 'animais' ? 'active' : '' ?>"><i class="fa-solid fa-paw" aria-hidden="true"></i> Quero Adotar</a></li>
                 <li><a href="index.php?pagina=doacao" class="nav-link <?= $paginaAtual === 'doacao' ? 'active' : '' ?>"><i class="fa-solid fa-hand-holding-heart" aria-hidden="true"></i> Como Ajudar</a></li>
                 <li><a href="index.php?pagina=denunciar" class="nav-link <?= $paginaAtual === 'denunciar' ? 'active' : '' ?>"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Denunciar</a></li>
-                <?php if (!empty($_SESSION['usuario_tipo']) && $_SESSION['usuario_tipo'] === 'ong'): ?>
-                    <li><a href="index.php?pagina=painel_ong" class="nav-link <?= $paginaAtual === 'painel_ong' ? 'active' : '' ?>"><i class="fa-solid fa-sliders" aria-hidden="true"></i> Gerenciar Pets</a></li>
-                    <li><a href="index.php?pagina=doar" class="nav-link <?= $paginaAtual === 'doar' ? 'active' : '' ?>"><i class="fa-solid fa-circle-plus" aria-hidden="true"></i> Doar Pet</a></li>
+                <?php if (!empty($_SESSION['usuario_id'])): ?>
+                    <?php if (($_SESSION['usuario_tipo'] ?? '') === 'ong'): ?>
+                        <li><a href="index.php?pagina=painel_ong" class="nav-link <?= $paginaAtual === 'painel_ong' ? 'active' : '' ?>"><i class="fa-solid fa-sliders" aria-hidden="true"></i> Gerenciar Pets</a></li>
+                        <li><a href="index.php?pagina=doar" class="nav-link <?= $paginaAtual === 'doar' ? 'active' : '' ?>"><i class="fa-solid fa-circle-plus" aria-hidden="true"></i> Cadastrar Pet</a></li>
+                    <?php else: ?>
+                        <li><a href="index.php?pagina=doar" class="nav-link <?= $paginaAtual === 'doar' ? 'active' : '' ?>"><i class="fa-solid fa-circle-plus" aria-hidden="true"></i> Doar Pet</a></li>
+                    <?php endif; ?>
                 <?php endif; ?>
                 <li>
                     <a href="index.php?pagina=ongs#mapa-ongs" class="nav-link map-shortcut-btn">
