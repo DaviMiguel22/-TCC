@@ -179,6 +179,29 @@ check(FotoAnimal::temArquivosEnviados(['name' => [''], 'error' => [UPLOAD_ERR_NO
 check(FotoAnimal::temArquivosEnviados(['name' => ['v.mp4'], 'error' => [UPLOAD_ERR_OK]]) === true, 'FotoAnimal::temArquivosEnviados detecta arquivo válido');
 check(MailService::enviar('email-invalido', 'Teste', '<p>Oi</p>') === false, 'MailService rejeita destinatário inválido');
 
+$prevBrevo = getenv('BREVO_API_KEY');
+$prevMailFrom = getenv('MAIL_FROM');
+putenv('BREVO_API_KEY=xkeysib-teste-brevo');
+putenv('MAIL_FROM=M.A.V.I. <remetente@gmail.com>');
+$chamadaBrevo = null;
+MailService::setHttpPosterForTest(static function ($url, $headers, $payload) use (&$chamadaBrevo) {
+    $chamadaBrevo = ['url' => $url, 'headers' => $headers, 'payload' => $payload];
+    return ['ok' => true, 'code' => 201, 'body' => '{"messageId":"<brevo-ok@mavi>"}'];
+});
+$okBrevo = MailService::enviar('adotante@exemplo.com', 'Teste Brevo', '<p>Olá</p>', '', 'ong@exemplo.com');
+MailService::setHttpPosterForTest(null);
+putenv($prevBrevo === false ? 'BREVO_API_KEY' : ('BREVO_API_KEY=' . $prevBrevo));
+putenv($prevMailFrom === false ? 'MAIL_FROM' : ('MAIL_FROM=' . $prevMailFrom));
+check(
+    $okBrevo === true &&
+    ($chamadaBrevo['url'] ?? '') === 'https://api.brevo.com/v3/smtp/email' &&
+    in_array('api-key: xkeysib-teste-brevo', $chamadaBrevo['headers'] ?? [], true) &&
+    ($chamadaBrevo['payload']['sender']['email'] ?? '') === 'remetente@gmail.com' &&
+    ($chamadaBrevo['payload']['to'][0]['email'] ?? '') === 'adotante@exemplo.com' &&
+    ($chamadaBrevo['payload']['replyTo']['email'] ?? '') === 'ong@exemplo.com',
+    'MailService envia e-mail via Brevo API v3 quando BREVO_API_KEY está configurada'
+);
+
 echo "\n=== 3. SEGURANÇA, ESCAPE XSS E RENDERIZAÇÃO DE VIEWS ===\n";
 if (session_status() === PHP_SESSION_NONE) {
     @session_start();

@@ -75,8 +75,8 @@ git push -u origin main
    - `SUPABASE_SERVICE_ROLE_KEY` *(obrigatória)*
    - `GROQ_API_KEY` *(opcional — Assistente IA e recomendações)*
    - `GROQ_MODEL` = `llama-3.3-70b-versatile`
-   - `RESEND_API_KEY` ou (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`) *(opcional — envio real de e-mails)*
-   - `MAIL_FROM` e `MAIL_ONG_RESPONSAVEL` *(opcional)*
+   - `BREVO_API_KEY` *(recomendada no Render Free — API HTTPS gratuita sem domínio próprio)* ou `RESEND_API_KEY` *(ou `SMTP_*` apenas em plano pago/local)*
+   - `MAIL_FROM` *(obrigatória ao usar Brevo — use o mesmo e-mail verificado como Sender na Brevo)* e `MAIL_ONG_RESPONSAVEL` *(opcional)*
    - `SMSDEV_API_KEY` *(opcional — SMS via SMSDev, recomendado no Brasil)* ou `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM_NUMBER`
 6. Clique em **Create Web Service**.
 
