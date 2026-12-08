@@ -511,15 +511,47 @@ class HomeController {
         exit;
     }
 
+    private static function ehEmailFicticioSeed(string $email): bool {
+        $dominiosFicticios = [
+            '@apoiopet.org',
+            '@amigopet.org',
+            '@maosquecuidam.org.br',
+            '@amigosdobemrio.org.br',
+            '@verdeamazonia.org.br',
+            '@patinhasdosul.org.br',
+            '@luzdonordeste.org.br',
+        ];
+        $lower = strtolower(trim($email));
+        foreach ($dominiosFicticios as $dom) {
+            if (str_ends_with($lower, $dom)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private function resolverEmailOng(?array $ong): string {
         $emailDestino = trim((string)($ong['email'] ?? ''));
-        if ($emailDestino === '') {
-            $emailDestino = MailService::env('MAIL_ONG_RESPONSAVEL');
+        if ($emailDestino !== '' && filter_var($emailDestino, FILTER_VALIDATE_EMAIL) && !self::ehEmailFicticioSeed($emailDestino)) {
+            return $emailDestino;
         }
-        if ($emailDestino === '') {
-            $emailDestino = MailService::env('MAIL_FROM');
+        $fallbackEnv = MailService::env('MAIL_ONG_RESPONSAVEL');
+        if ($fallbackEnv !== '' && filter_var($fallbackEnv, FILTER_VALIDATE_EMAIL)) {
+            return $fallbackEnv;
         }
-        return filter_var($emailDestino, FILTER_VALIDATE_EMAIL) ? $emailDestino : '';
+        try {
+            require_once __DIR__ . '/../models/Ong.php';
+            foreach ((new Ong())->listarAtivas() as $ativa) {
+                $em = trim((string)($ativa['email'] ?? ''));
+                if ($em !== '' && filter_var($em, FILTER_VALIDATE_EMAIL) && !self::ehEmailFicticioSeed($em)) {
+                    return $em;
+                }
+            }
+        } catch (Throwable $e) {
+            error_log('resolverEmailOng fallback erro: ' . $e->getMessage());
+        }
+        $fromEnv = MailService::env('MAIL_FROM');
+        return filter_var($fromEnv, FILTER_VALIDATE_EMAIL) ? $fromEnv : '';
     }
 
     /**

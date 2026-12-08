@@ -202,6 +202,16 @@ check(
     'MailService envia e-mail via Brevo API v3 quando BREVO_API_KEY está configurada'
 );
 
+require_once $root . '/controllers/homecontroller.php';
+$homeCtrlRef = new HomeController();
+$refResolverEmail = new ReflectionMethod(HomeController::class, 'resolverEmailOng');
+$refResolverEmail->setAccessible(true);
+$prevMailOng = getenv('MAIL_ONG_RESPONSAVEL');
+putenv('MAIL_ONG_RESPONSAVEL=real.ong@gmail.com');
+$emailResolvido = $refResolverEmail->invoke($homeCtrlRef, ['email' => 'contato@apoiopet.org']);
+putenv($prevMailOng === false ? 'MAIL_ONG_RESPONSAVEL' : ('MAIL_ONG_RESPONSAVEL=' . $prevMailOng));
+check($emailResolvido === 'real.ong@gmail.com', 'HomeController::resolverEmailOng substitui e-mails fictícios de exemplo por destino real');
+
 echo "\n=== 3. SEGURANÇA, ESCAPE XSS E RENDERIZAÇÃO DE VIEWS ===\n";
 if (session_status() === PHP_SESSION_NONE) {
     @session_start();

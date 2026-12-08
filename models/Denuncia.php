@@ -127,8 +127,21 @@ class Denuncia {
 
     public function notificarOngPorEmail(array $denuncia, ?array $ong): bool {
         $emailDestino = trim((string)($ong['email'] ?? ''));
-        if ($emailDestino === '') {
-            $emailDestino = MailService::env('MAIL_ONG_RESPONSAVEL');
+        $dominiosSeed = ['@apoiopet.org', '@amigopet.org', '@maosquecuidam.org.br', '@amigosdobemrio.org.br', '@verdeamazonia.org.br', '@patinhasdosul.org.br', '@luzdonordeste.org.br'];
+        $ehSeed = false;
+        foreach ($dominiosSeed as $dom) {
+            if ($emailDestino !== '' && str_ends_with(strtolower($emailDestino), $dom)) {
+                $ehSeed = true;
+                break;
+            }
+        }
+        if ($emailDestino === '' || $ehSeed) {
+            $envOng = MailService::env('MAIL_ONG_RESPONSAVEL');
+            if ($envOng !== '') {
+                $emailDestino = $envOng;
+            } elseif ($ehSeed) {
+                $emailDestino = MailService::env('MAIL_FROM');
+            }
         }
         if ($emailDestino === '') {
             $emailDestino = MailService::env('MAIL_FROM');

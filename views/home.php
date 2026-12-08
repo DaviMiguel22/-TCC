@@ -483,12 +483,17 @@ require_once __DIR__ . '/../assets/header.php';
     }, { passive: true });
 
     // Funções dos Modais
-    function abrirModalAdocao(idAnimal, nomeAnimal, idOng = null) {
+    function abrirModalAdocao(idAnimal, nomeAnimal, idOng = null, ehDisponivel = true) {
         document.getElementById('campoIdAnimal').value = idAnimal;
         document.getElementById('modalAdocaoSubtitulo').innerText = `Você está solicitando a adoção de: ${nomeAnimal}`;
         const grupoOng = document.getElementById('grupoOngDestino');
         if (grupoOng) {
             grupoOng.hidden = Boolean(idOng);
+        }
+        const boxAviso = document.querySelector('#modalAdocao .aviso-notificacao-box');
+        if (boxAviso) {
+            boxAviso.hidden = Boolean(ehDisponivel);
+            boxAviso.querySelectorAll('input').forEach(inp => { inp.disabled = Boolean(ehDisponivel); });
         }
         document.getElementById('modalAdocao').style.display = 'flex';
     }
@@ -528,7 +533,8 @@ require_once __DIR__ . '/../assets/header.php';
         if (petSelecionadoModal) {
             if (Boolean(petSelecionadoModal.adotado) || /adotad/i.test(petSelecionadoModal.status || '')) return;
             fecharModal('modalPetDetalhes');
-            abrirModalAdocao(petSelecionadoModal.id, petSelecionadoModal.nome, petSelecionadoModal.id_ong || null);
+            const disp = Boolean(petSelecionadoModal.disponivel) || (/dispon/i.test(petSelecionadoModal.status || '') && !/indispon/i.test(petSelecionadoModal.status || ''));
+            abrirModalAdocao(petSelecionadoModal.id, petSelecionadoModal.nome, petSelecionadoModal.id_ong || null, disp);
         }
     }
 

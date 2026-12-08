@@ -570,6 +570,12 @@ $totalPets = is_array($pets ?? null) ? count($pets) : 0;
         if (grupoOng) {
             grupoOng.hidden = Boolean(petAtual.id_ong);
         }
+        const ehDisponivel = Boolean(petAtual.disponivel) || (/dispon/i.test(petAtual.status || '') && !/indispon/i.test(petAtual.status || ''));
+        const boxAviso = document.querySelector('#modalAdocao .aviso-notificacao-box');
+        if (boxAviso) {
+            boxAviso.hidden = ehDisponivel;
+            boxAviso.querySelectorAll('input').forEach(inp => { inp.disabled = ehDisponivel; });
+        }
         document.getElementById('modalAdocao').style.display = 'flex';
     }
 
